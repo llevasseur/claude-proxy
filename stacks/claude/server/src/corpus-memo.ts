@@ -44,15 +44,41 @@ export function clearCorpusMemo(): void {
  * together with `vary` naming everything else the payload depends on — the
  * resolved reporting day, the window length, a model filter, an archive root.
  */
-export async function memoiseByCorpus<T>(
+export function memoiseByCorpus<T>(
   label: string,
   logDir: string,
   source: SidecarSource,
   vary: string,
   build: () => Promise<T>,
 ): Promise<T> {
-  if (!source.watermark) return build();
-  const mark = await source.watermark(logDir).catch(() => null);
+  return memoiseOn(label, logDir, source.watermark?.bind(source), vary, build);
+}
+
+/**
+ * The same memo over the session tables rather than the request ones, for a
+ * builder that reads {@link SidecarSource.listSessionGraphs} and nothing else
+ * that moves. A backing with no {@link SidecarSource.sessionsWatermark} builds
+ * every time.
+ */
+export function memoiseBySessions<T>(
+  label: string,
+  logDir: string,
+  source: SidecarSource,
+  vary: string,
+  build: () => Promise<T>,
+): Promise<T> {
+  return memoiseOn(label, logDir, source.sessionsWatermark?.bind(source), vary, build);
+}
+
+async function memoiseOn<T>(
+  label: string,
+  logDir: string,
+  watermark: ((logDir: string) => Promise<string>) | undefined,
+  vary: string,
+  build: () => Promise<T>,
+): Promise<T> {
+  if (!watermark) return build();
+  const mark = await watermark(logDir).catch(() => null);
   if (mark === null) return build();
 
   const key = `${label}\n${logDir}`;
@@ -86,6 +112,7 @@ export async function memoiseByCorpus<T>(
   run.then(
     (payload) => {
       slot.payload = payload;
+      slot.inflight = null;
     },
     () => {
       if (slots.get(key) === slot) slots.delete(key);

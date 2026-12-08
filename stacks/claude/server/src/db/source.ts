@@ -133,6 +133,13 @@ export interface SidecarSource {
    */
   listSessions(logDir: string): Promise<SessionSummary[]>;
   listSessionGraphs(logDir: string): Promise<SessionGraph[]>;
+  /**
+   * A cheap identity of everything {@link listSessionGraphs} could answer with, or
+   * `undefined` when the backing offers none — the session-side twin of
+   * {@link watermark}, which tracks the request tables and never moves on a
+   * transcript change.
+   */
+  sessionsWatermark?(logDir: string): Promise<string>;
   readSession(logDir: string, id: string): Promise<SessionDetail>;
   readSessionNodeTexts(logDir: string, id: string): Promise<SessionNodeTexts>;
   /**
@@ -1423,25 +1430,62 @@ function conceptsFromDb(db: DatabaseSync): StoredConcept[] {
   return sortConcepts(rows.map((row) => ({ ...(JSON.parse(row.document) as Concept), ord: row.ord })));
 }
 
+/**
+ * A cheap identity of the `session` and `session_node` tables.
+ *
+ * Session ingest re-parses a transcript only when its `.md` file's size or mtime
+ * moved, and then rewrites the row's `bytes` and `modified` and replaces its nodes.
+ * So a re-parse moves `SUM(bytes)` or `MAX(modified)` (the new mtime is the newest),
+ * an added or deleted transcript moves the count, and the node count and highest
+ * rowid catch a node rewrite the other three somehow miss. Two aggregate queries
+ * over ~2k and ~140k rows: about a millisecond, against the hundreds the full
+ * read costs.
+ */
+export function sessionTablesWatermark(db: DatabaseSync): string {
+  // SAFETY: each SELECT names exactly the aliased aggregates it reads back.
+  const s = db
+    .prepare('SELECT COUNT(*) AS count, COALESCE(SUM(bytes), 0) AS bytes, MAX(modified) AS modified FROM session')
+    .get() as { count: number; bytes: number; modified: string | null };
+  const n = db.prepare('SELECT COUNT(*) AS count, COALESCE(MAX(rowid), 0) AS maxId FROM session_node').get() as {
+    count: number;
+    maxId: number;
+  };
+  return `${s.count}:${s.bytes}:${s.modified ?? ''}:${n.count}:${n.maxId}`;
+}
+
+/** Every session with its node stream and agent links, read whole from the tables. */
+function sessionGraphsFromDb(db: DatabaseSync): SessionGraph[] {
+  const nodes = nodesByThread(db);
+  const rows = sessionRows(db).map((row) => ({
+    ...toSummary(row),
+    nodes: nodes.get(row.thread_id) ?? [],
+    recorded: toRecordedSpawn(row),
+  }));
+  // The agent tree is derived, not stored — same function the file reader
+  // uses, over the same recorded parentage. `linkAgentSessions` sorts each
+  // family internally, so the result does not depend on row order.
+  const links = linkAgentSessions(rows);
+  return sortListing(rows.map(({ recorded: _recorded, ...row }) => ({ ...row, ...links.get(row.threadId)! })));
+}
+
 /** The same reads, answered from the substrate. */
 export function dbSource(db: DatabaseSync): SidecarSource {
+  // The whole graph listing, held until the session tables move. Building it
+  // materialises every node row synchronously, which blocked the event loop for
+  // most of a second on each call to the half-dozen routes that read it.
+  let graphs: { mark: string; list: SessionGraph[] } | null = null;
   return {
     kind: 'db',
     // Both listings answer from the tables alone — no directory is read.
     listSessions: async () => sortListing(sessionRows(db).map(toSummary)),
     listSessionGraphs: async () => {
-      const nodes = nodesByThread(db);
-      const rows = sessionRows(db).map((row) => ({
-        ...toSummary(row),
-        nodes: nodes.get(row.thread_id) ?? [],
-        recorded: toRecordedSpawn(row),
-      }));
-      // The agent tree is derived, not stored — same function the file reader
-      // uses, over the same recorded parentage. `linkAgentSessions` sorts each
-      // family internally, so the result does not depend on row order.
-      const links = linkAgentSessions(rows);
-      return sortListing(rows.map(({ recorded: _recorded, ...row }) => ({ ...row, ...links.get(row.threadId)! })));
+      const mark = sessionTablesWatermark(db);
+      if (graphs?.mark !== mark) graphs = { mark, list: sessionGraphsFromDb(db) };
+      // A fresh array per caller, so a sort or filter in place cannot reach the
+      // held one. The session objects are shared: every consumer reads them only.
+      return [...graphs.list];
     },
+    sessionsWatermark: async () => sessionTablesWatermark(db),
     readRootPrompts: async (_logDir, threadIds) => rootPromptsFromDb(db, threadIds),
     readPrLinks: async () => prLinksFromDb(db),
     readSession: async (logDir, id) => {

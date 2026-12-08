@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type AuditSidecar, isAuditSidecar, reportDay, shiftDay } from '@agent-proxy/claude-core';
@@ -56,10 +56,26 @@ export interface LoadResult {
   bodiesEvicted?: number;
 }
 
-/** Count `*.audit.json` files without reading their contents (for health). */
+/** The last count per directory, with the directory `mtime` it was taken at. */
+const sidecarCounts = new Map<string, { mtimeMs: number; count: number }>();
+
+/**
+ * Count `*.audit.json` files without reading their contents (for health).
+ *
+ * The live directory holds over a hundred thousand entries on a busy device, so a
+ * `readdir` per health probe cost a tenth of a second or more. A directory's own
+ * `mtime` moves whenever an entry is added, removed or renamed, which is every
+ * change that could move this count, so an unchanged `mtime` answers from the last
+ * count and only a `stat` is paid.
+ */
 export async function countSidecarFiles(logDir: string): Promise<number> {
+  const { mtimeMs } = await stat(logDir);
+  const held = sidecarCounts.get(logDir);
+  if (held && held.mtimeMs === mtimeMs) return held.count;
   const entries = await readdir(logDir);
-  return entries.filter((f) => f.endsWith('.audit.json')).length;
+  const count = entries.filter((f) => f.endsWith(AUDIT_SUFFIX)).length;
+  sidecarCounts.set(logDir, { mtimeMs, count });
+  return count;
 }
 
 export interface ReadOptions {
