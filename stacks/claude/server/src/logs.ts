@@ -61,12 +61,8 @@ const sidecarCounts = new Map<string, { mtimeMs: number; count: number }>();
 
 /**
  * Count `*.audit.json` files without reading their contents (for health).
- *
- * The live directory holds over a hundred thousand entries on a busy device, so a
- * `readdir` per health probe cost a tenth of a second or more. A directory's own
- * `mtime` moves whenever an entry is added, removed or renamed, which is every
- * change that could move this count, so an unchanged `mtime` answers from the last
- * count and only a `stat` is paid.
+ * Reuses the last count while the directory's `mtime` is unchanged, since adding,
+ * removing or renaming an entry moves it.
  */
 export async function countSidecarFiles(logDir: string): Promise<number> {
   const { mtimeMs } = await stat(logDir);

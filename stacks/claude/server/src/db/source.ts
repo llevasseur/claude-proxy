@@ -1433,13 +1433,9 @@ function conceptsFromDb(db: DatabaseSync): StoredConcept[] {
 /**
  * A cheap identity of the `session` and `session_node` tables.
  *
- * Session ingest re-parses a transcript only when its `.md` file's size or mtime
- * moved, and then rewrites the row's `bytes` and `modified` and replaces its nodes.
- * So a re-parse moves `SUM(bytes)` or `MAX(modified)` (the new mtime is the newest),
- * an added or deleted transcript moves the count, and the node count and highest
- * rowid catch a node rewrite the other three somehow miss. Two aggregate queries
- * over ~2k and ~140k rows: about a millisecond, against the hundreds the full
- * read costs.
+ * Ingest re-parses a transcript only when its `.md` size or mtime moved, so a
+ * re-parse moves `SUM(bytes)` or `MAX(modified)`, an added or deleted transcript
+ * moves the count, and the node count and highest rowid catch a node rewrite.
  */
 export function sessionTablesWatermark(db: DatabaseSync): string {
   // SAFETY: the SELECT names exactly the three aliased aggregates read back.
@@ -1471,9 +1467,7 @@ function sessionGraphsFromDb(db: DatabaseSync): SessionGraph[] {
 
 /** The same reads, answered from the substrate. */
 export function dbSource(db: DatabaseSync): SidecarSource {
-  // The whole graph listing, held until the session tables move. Building it
-  // materialises every node row synchronously, which blocked the event loop for
-  // most of a second on each call to the half-dozen routes that read it.
+  // The graph listing, held until the session tables move.
   let graphs: { mark: string; list: SessionGraph[] } | null = null;
   return {
     kind: 'db',

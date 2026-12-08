@@ -437,12 +437,9 @@ function observeServedRoute(route: string, res: http.ServerResponse, startedAt: 
 }
 
 /**
- * A body's serialised form, its validator and its gzip, held against the body object
- * itself. A memoised route hands `send` the very object it served last time, and
- * re-encoding a megabyte payload was most of what such a hit still cost; a fresh
- * object misses and is encoded as before. Weak, so a payload a memo has replaced is
- * collected with its encodings. Sound because a served payload is never mutated: a
- * memo slot is shared by every caller already.
+ * A body's JSON, ETag and gzip, keyed on the body object, so a memoised route that
+ * hands `send` the same object again skips re-encoding it. Assumes a served payload
+ * is never mutated.
  */
 interface EncodedBody {
   json: Buffer;
