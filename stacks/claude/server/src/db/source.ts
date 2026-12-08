@@ -1442,10 +1442,11 @@ function conceptsFromDb(db: DatabaseSync): StoredConcept[] {
  * read costs.
  */
 export function sessionTablesWatermark(db: DatabaseSync): string {
-  // SAFETY: each SELECT names exactly the aliased aggregates it reads back.
+  // SAFETY: the SELECT names exactly the three aliased aggregates read back.
   const s = db
     .prepare('SELECT COUNT(*) AS count, COALESCE(SUM(bytes), 0) AS bytes, MAX(modified) AS modified FROM session')
     .get() as { count: number; bytes: number; modified: string | null };
+  // SAFETY: the SELECT names exactly the two aliased aggregates read back.
   const n = db.prepare('SELECT COUNT(*) AS count, COALESCE(MAX(rowid), 0) AS maxId FROM session_node').get() as {
     count: number;
     maxId: number;

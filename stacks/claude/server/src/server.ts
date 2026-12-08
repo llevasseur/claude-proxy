@@ -451,11 +451,13 @@ interface EncodedBody {
 }
 const encodedBodies = new WeakMap<object, EncodedBody>();
 
-function encodeBody(body: unknown): EncodedBody {
-  const held = typeof body === 'object' && body !== null ? encodedBodies.get(body) : undefined;
+function encodeBody<T>(body: T): EncodedBody {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- `body` is an outgoing payload of any JSON shape, not input to parse; the check only decides whether it can key a WeakMap.
+  const key = typeof body === 'object' && body !== null ? body : null;
+  const held = key ? encodedBodies.get(key) : undefined;
   if (held) return held;
   const encoded: EncodedBody = { json: Buffer.from(JSON.stringify(body), 'utf8'), etag: null, gzip: null };
-  if (typeof body === 'object' && body !== null) encodedBodies.set(body, encoded);
+  if (key) encodedBodies.set(key, encoded);
   return encoded;
 }
 
