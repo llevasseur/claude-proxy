@@ -1,12 +1,14 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildSummary } from '../src/api.js';
-import { clearCorpusMemo, memoiseByCorpus } from '../src/corpus-memo.js';
+import { clearCorpusMemo, memoiseByCorpus, memoiseBySessions } from '../src/corpus-memo.js';
 import { ingest } from '../src/db/ingest.js';
+import { ingestSessions } from '../src/db/ingest-sessions.js';
 import { openDb } from '../src/db/open.js';
 import { dbSource, fileSource, type SidecarSource } from '../src/db/source.js';
+import { countSidecarFiles } from '../src/logs.js';
 
 /**
  * A builder whose corpus is provably unchanged answers from its previous
@@ -171,6 +173,52 @@ describe('memoiseByCorpus', () => {
   });
 });
 
+describe('memoiseBySessions', () => {
+  it('keys on the sessions watermark, not the request one', async () => {
+    let sessions = 'a';
+    const source: SidecarSource = {
+      ...fileSource,
+      watermark: async () => mark,
+      sessionsWatermark: async () => sessions,
+    };
+    let builds = 0;
+    const run = () =>
+      memoiseBySessions('suggestions', logDir, source, '', async () => {
+        builds += 1;
+        return { builds };
+      });
+    await run();
+    mark = 'two';
+    await run();
+    expect(builds).toBe(1);
+    sessions = 'b';
+    await run();
+    expect(builds).toBe(2);
+  });
+
+  it('builds every time for a backing with no sessions watermark', async () => {
+    let builds = 0;
+    const run = () =>
+      memoiseBySessions('suggestions', logDir, fileSource, '', async () => {
+        builds += 1;
+        return builds;
+      });
+    await run();
+    await run();
+    expect(builds).toBe(2);
+  });
+});
+
+describe('countSidecarFiles', () => {
+  it('follows captures landing in and leaving the directory', async () => {
+    expect(await countSidecarFiles(logDir)).toBe(1);
+    await writeSidecar(logDir, '2026-08-03T01:30:00.000Z');
+    expect(await countSidecarFiles(logDir)).toBe(2);
+    await rm(path.join(logDir, `${stemFor('2026-08-03T01:30:00.000Z')}.audit.json`));
+    expect(await countSidecarFiles(logDir)).toBe(1);
+  });
+});
+
 describe('the backings’ watermarks', () => {
   it('moves when a capture lands in the live directory', async () => {
     const before = await fileSource.watermark?.(logDir);
@@ -178,6 +226,33 @@ describe('the backings’ watermarks', () => {
     await writeSidecar(logDir, '2026-08-03T01:30:00.000Z');
     const after = await fileSource.watermark?.(logDir);
     expect(after).not.toEqual(before);
+  });
+
+  it('moves the sessions watermark, and refreshes the held graph listing, when a transcript changes', async () => {
+    const sessionsDir = path.join(logDir, 'sessions');
+    await mkdir(sessionsDir, { recursive: true });
+    await writeFile(path.join(sessionsDir, '0123456789abcdef.md'), '# session\n\nfirst\n', 'utf8');
+    const db = openDb(logDir);
+    try {
+      const source = dbSource(db);
+      await ingestSessions(db, logDir);
+      const before = await source.sessionsWatermark?.(logDir);
+      const first = await source.listSessionGraphs(logDir);
+      expect(first.map((g) => g.threadId)).toEqual(['0123456789abcdef']);
+      // Held: same objects, yet a fresh array a caller may sort freely.
+      const again = await source.listSessionGraphs(logDir);
+      expect(again).not.toBe(first);
+      expect(again[0]).toBe(first[0]);
+      expect(await source.sessionsWatermark?.(logDir)).toEqual(before);
+
+      await writeFile(path.join(sessionsDir, 'fedcba9876543210.md'), '# session\n\nsecond\n', 'utf8');
+      await ingestSessions(db, logDir);
+      expect(await source.sessionsWatermark?.(logDir)).not.toEqual(before);
+      const after = await source.listSessionGraphs(logDir);
+      expect(after.map((g) => g.threadId).sort()).toEqual(['0123456789abcdef', 'fedcba9876543210']);
+    } finally {
+      db.close();
+    }
   });
 
   it('is stable across calls and moves when ingest appends rows', async () => {

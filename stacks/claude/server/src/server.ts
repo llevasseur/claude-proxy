@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import {
   API_ROUTES,
@@ -116,7 +117,7 @@ import { snapshotChatStream, subscribeChatStream } from './chat-stream.js';
 import { type ReconcileResult, reconcileCommandRuns, resolveCommandsDir } from './command-runs.js';
 import { RemoteConceptStoreError, remoteConceptStore } from './concepts-remote.js';
 import { resolveProxyBaseUrl, resolveServerPort } from './config.js';
-import { memoiseByCorpus } from './corpus-memo.js';
+import { memoiseByCorpus, memoiseBySessions } from './corpus-memo.js';
 import { resolveJevRecordDir } from './db/ingest-jev.js';
 import { resolveDbPath } from './db/open.js';
 import { recordRouteObservation } from './db/route-observation-store.js';
@@ -435,9 +436,32 @@ function observeServedRoute(route: string, res: http.ServerResponse, startedAt: 
   recordRouteObservation(LOG_DIR, { route, durationMs: performance.now() - startedAt, bytes });
 }
 
+/**
+ * A body's JSON, ETag and gzip, keyed on the body object, so a memoised route that
+ * hands `send` the same object again skips re-encoding it. Assumes a served payload
+ * is never mutated.
+ */
+interface EncodedBody {
+  json: Buffer;
+  etag: string | null;
+  gzip: Promise<Buffer> | null;
+}
+const encodedBodies = new WeakMap<object, EncodedBody>();
+
+function encodeBody<T>(body: T): EncodedBody {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- `body` is an outgoing payload of any JSON shape, not input to parse; the check only decides whether it can key a WeakMap.
+  const key = typeof body === 'object' && body !== null ? body : null;
+  const held = key ? encodedBodies.get(key) : undefined;
+  if (held) return held;
+  const encoded: EncodedBody = { json: Buffer.from(JSON.stringify(body), 'utf8'), etag: null, gzip: null };
+  if (key) encodedBodies.set(key, encoded);
+  return encoded;
+}
+
 function send<T>(res: http.ServerResponse, status: number, body: T, cors: HeaderMap = CORS, immutable = false): void {
   const req = res.req;
-  const json = Buffer.from(JSON.stringify(body), 'utf8');
+  const encoded = encodeBody(body);
+  const { json } = encoded;
   const headers: HeaderMap = {
     'content-type': 'application/json',
     ...cors,
@@ -448,7 +472,8 @@ function send<T>(res: http.ServerResponse, status: number, body: T, cors: Header
   // Only where a cache entry can exist: a 200 answering a read. An error body gets no
   // validator.
   if (status === 200 && (req.method === 'GET' || req.method === 'HEAD')) {
-    const etag = `W/"${crypto.createHash('sha1').update(json).digest('base64url')}"`;
+    encoded.etag ??= `W/"${crypto.createHash('sha1').update(json).digest('base64url')}"`;
+    const etag = encoded.etag;
     headers.etag = etag;
     headers['cache-control'] = immutable ? IMMUTABLE_CACHE_CONTROL : 'no-cache';
     if (etagMatches(req, etag)) {
@@ -474,12 +499,22 @@ function send<T>(res: http.ServerResponse, status: number, body: T, cors: Header
   }
 
   // Async rather than `gzipSync`: the graph payload is megabytes. A failed deflate
-  // still answers, uncompressed.
-  zlib.gzip(json, (err, gzipped) => {
-    if (res.writableEnded) return;
-    if (err) write(json);
-    else write(gzipped, 'gzip');
-  });
+  // still answers, uncompressed, and is not held, so the next send tries again.
+  if (!encoded.gzip) {
+    const gzip = promisify(zlib.gzip)(json);
+    encoded.gzip = gzip;
+    gzip.catch(() => {
+      if (encoded.gzip === gzip) encoded.gzip = null;
+    });
+  }
+  encoded.gzip.then(
+    (gzipped) => {
+      if (!res.writableEnded) write(gzipped, 'gzip');
+    },
+    () => {
+      if (!res.writableEnded) write(json);
+    },
+  );
 }
 
 const SSE_BASE_HEADERS = {
@@ -1794,7 +1829,11 @@ const HANDLERS: Record<ApiRoutePath, RouteHandler> = {
     await serveNoteWrite(req, res, (body) => restoreRemoteNote(requireRemoteNotesStore(), parseNoteId(body)));
   },
   '/api/sessions/suggestions': async ({ res }) => {
-    const suggestions = await buildSessionSuggestions(LOG_DIR, readSource());
+    // Pure over the session graphs, so it moves only when the session tables do.
+    const backing = readSource();
+    const suggestions = await memoiseBySessions('session-suggestions', LOG_DIR, backing, '', () =>
+      buildSessionSuggestions(LOG_DIR, backing),
+    );
     send(res, 200, suggestions);
     shadow('/api/sessions/suggestions', suggestions, (source) => buildSessionSuggestions(LOG_DIR, source));
   },
@@ -2008,7 +2047,11 @@ const HANDLERS: Record<ApiRoutePath, RouteHandler> = {
   '/api/skim/trend': async ({ res, url }) => {
     const now = new Date();
     const days = await parseDays(url.searchParams.get('days'));
-    const trend = await buildSkimTrend(LOG_DIR, days, now, readSource());
+    const backing = readSource();
+    // The window is relative to today, so the day is part of what it varies on.
+    const trend = await memoiseByCorpus('skim-trend', LOG_DIR, backing, `${days}|${today(now)}`, () =>
+      buildSkimTrend(LOG_DIR, days, now, backing),
+    );
     send(res, 200, trend);
     shadow('/api/skim/trend', trend, (source) => buildSkimTrend(LOG_DIR, days, now, source));
   },

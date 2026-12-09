@@ -153,7 +153,12 @@ async function walkJobDir(jobDir: string): Promise<JobWalkResult> {
       continue; // permissions, or it vanished mid-walk
     }
 
-    for (const dirent of dirents) {
+    // One directory's stats in flight together rather than one at a time: the walk
+    // below still consumes them in `readdir` order, so the entries, the cap and the
+    // truncation point are what the serial walk produced.
+    const stats = await Promise.all(dirents.map((dirent) => stat(path.join(abs, dirent.name)).catch(() => null)));
+
+    for (const [i, dirent] of dirents.entries()) {
       if (entries.length >= MAX_TREE_ENTRIES) {
         truncated = true;
         return { entries, truncated };
@@ -163,12 +168,8 @@ async function walkJobDir(jobDir: string): Promise<JobWalkResult> {
       const childAbs = path.join(abs, dirent.name);
       const link = dirent.isSymbolicLink();
 
-      let info: import('node:fs').Stats;
-      try {
-        info = await stat(childAbs);
-      } catch {
-        continue; // dangling symlink, or removed between readdir and stat
-      }
+      const info = stats[i];
+      if (!info) continue; // dangling symlink, or removed between readdir and stat
 
       // A symlinked directory is a leaf: following it could leave the job entirely.
       const isDir = info.isDirectory() && !link;
@@ -238,20 +239,23 @@ export async function listJobs(jobsDir: string): Promise<JobSummary[]> {
     throw new Error(`cannot read jobs directory ${jobsDir}: ${errorMessage(cause)}`);
   }
 
-  const jobs: JobSummary[] = [];
-  for (const dirent of dirents) {
-    if (!dirent.isDirectory() || !JOB_ID_RE.test(dirent.name)) continue;
-    const jobDir = path.join(jobsDir, dirent.name);
-    const [{ state, readable }, { entries }] = await Promise.all([readJobState(jobDir), walkJobDir(jobDir)]);
-    const counts = tally(entries);
-    jobs.push({
-      ...state,
-      id: dirent.name,
-      stateReadable: readable,
-      ...counts,
-      activity: state.updatedAt > counts.modified ? state.updatedAt : counts.modified,
-    });
-  }
+  // Every job walked at once; the sort below fixes the order regardless.
+  const jobs: JobSummary[] = await Promise.all(
+    dirents
+      .filter((dirent) => dirent.isDirectory() && JOB_ID_RE.test(dirent.name))
+      .map(async (dirent) => {
+        const jobDir = path.join(jobsDir, dirent.name);
+        const [{ state, readable }, { entries }] = await Promise.all([readJobState(jobDir), walkJobDir(jobDir)]);
+        const counts = tally(entries);
+        return {
+          ...state,
+          id: dirent.name,
+          stateReadable: readable,
+          ...counts,
+          activity: state.updatedAt > counts.modified ? state.updatedAt : counts.modified,
+        };
+      }),
+  );
 
   jobs.sort((a, b) => b.activity.localeCompare(a.activity) || a.id.localeCompare(b.id));
   return jobs;
