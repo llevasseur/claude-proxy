@@ -10,6 +10,10 @@ This project has not cut a release yet, so everything below sits under
 
 ## [Unreleased]
 
+### Added
+
+- **A portable template for global agent defaults.** [docs/global-agent-defaults.md](docs/global-agent-defaults.md) holds the coding, documentation-first and collaboration defaults as a block ready to copy into `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md` on another machine.
+
 ### Fixed
 
 - **Worktrees and local agent settings no longer show up as untracked files.** The repo now ignores `.claude/worktrees/`, `.claude/settings.local.json`, `CLAUDE.local.md`, `.playwright-cli/` and aider's `.aider*` files, so a clone without a matching global ignore stays clean. Shared agent config such as `.agents/skills/`, `AGENTS.md` and `CLAUDE.md` is still tracked.
