@@ -19,6 +19,13 @@ tmp/*
 # Project skills are tracked under `.agents/skills/`; `.claude/skills/` only surfaces
 # them for Claude Code, and is rebuilt per checkout by scripts/link-project-skills.sh.
 .claude/skills/
+# Per-machine agent state; shared agent config stays tracked. Biome reads only this
+# file, so a global ignore does not keep `check` out of these.
+**/.claude/settings.local.json
+**/.claude/worktrees/
+CLAUDE.local.md
+.playwright-cli/
+.aider*
 # net stack's local sample database, anchored at stacks/net/data per ADR 0054
 stacks/net/data/
 # my-command-tools writes this per worktree. Biome reads this file alone
