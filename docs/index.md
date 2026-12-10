@@ -44,5 +44,6 @@ through [adrs/legacy-map.md](adrs/legacy-map.md).
 |-------|------|
 | Claude Usage Daily Summary — Design Spec | [2026-07-13-claude-usage-summary-design.md](2026-07-13-claude-usage-summary-design.md) |
 | docs | [README.md](README.md) |
+| Global agent defaults | [global-agent-defaults.md](global-agent-defaults.md) |
 | Ideas ledger (tier 2) | [ideas.md](ideas.md) |
 <!-- okq:index:end -->
