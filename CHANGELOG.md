@@ -12,6 +12,8 @@ This project has not cut a release yet, so everything below sits under
 
 ### Fixed
 
+- **Worktrees and local agent settings no longer show up as untracked files.** The repo now ignores `.claude/worktrees/`, `.claude/settings.local.json`, `CLAUDE.local.md`, `.playwright-cli/` and aider's `.aider*` files, so a clone without a matching global ignore stays clean. Shared agent config such as `.agents/skills/`, `AGENTS.md` and `CLAUDE.md` is still tracked.
+
 - **The dashboard's session and health routes answer in milliseconds instead of hundreds of them.** On a real corpus (1,697 transcripts, 133k log files), Suggestions went from about 520 ms to 5 ms and health from 130 ms to 1 ms. Liveness, the session graph, Skim trend and Jobs are 6 to 25 times faster. The session listing is now read once and reused until a transcript actually changes, so these routes no longer stall every other request while they rebuild it.
 - **The Overview keeps showing history on a day with no Claude activity yet.** It used to replace the whole page with "No Claude activity captured" until the first request of the day. Now today's tiles read as zeros, with a short note, and the mini charts, plots, and earlier days stay on screen.
 
