@@ -31,3 +31,7 @@ stacks/net/data/
 # my-command-tools writes this per worktree. Biome reads this file alone
 # (`vcs.useIgnoreFile`), not the global ignore, so without the entry `check` walks it.
 .my-command/
+# SwiftPM build output for stacks/claude/notch (the .app bundle lands in .build/ too).
+# Biome reads this file alone, so the entry also keeps `check` out of it.
+.build/
+.swiftpm/

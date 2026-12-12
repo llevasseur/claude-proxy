@@ -12,6 +12,7 @@ This project has not cut a release yet, so everything below sits under
 
 ### Added
 
+- **Claude Notch, a macOS notch app that starts at login, shows usage gauges and cost on hover, and keeps the proxy and server running.** It adopts a proxy or server that already answers (a zellij pane, say), starts the rest from the main checkout, and stops only what it started. Build and install with `pnpm notch:install`; it is a SwiftPM package under [`stacks/claude/notch`](stacks/claude/notch/README.md) outside `verify`. See [the feature doc](docs/features/notch-app.md) and [ADR 0080](docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md).
 - **A portable template for global agent defaults.** [docs/global-agent-defaults.md](docs/global-agent-defaults.md) holds the coding, documentation-first and collaboration defaults as a block ready to copy into `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md` on another machine.
 
 ### Fixed

@@ -1,0 +1,123 @@
+import AppKit
+import NotchCore
+import SwiftUI
+
+/// The row at notch height: freshness on the left, pin and gear on the right, and the
+/// physical notch's strip between them left empty.
+struct TopRow: View {
+    let freshness: Freshness
+    let updatedAt: Date?
+    let hasReading: Bool
+    let notchWidth: CGFloat
+    let isOpen: Bool
+    let isPinned: Bool
+    let supervisor: ServiceSupervisor?
+    let onPin: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Group {
+                if isOpen {
+                    TimelineView(.periodic(from: .now, by: 15)) { ctx in
+                        FreshnessLabel(freshness: freshness, updatedAt: updatedAt, hasReading: hasReading, now: ctx.date)
+                    }
+                } else {
+                    FreshnessLabel(freshness: freshness, updatedAt: updatedAt, hasReading: hasReading, now: Date())
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Color.clear.frame(width: notchWidth + 2 * Theme.Panel.notchClearance)
+
+            HStack(spacing: 4) {
+                Button(action: onPin) {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(45))
+                        .foregroundStyle(isPinned ? Theme.text : Theme.muted)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isPinned ? "Unpin (Esc)" : "Keep open")
+
+                GearMenu(supervisor: supervisor)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+}
+
+private struct FreshnessLabel: View {
+    let freshness: Freshness
+    let updatedAt: Date?
+    let hasReading: Bool
+    let now: Date
+
+    private var content: (Color, String) {
+        switch freshness {
+        case .loading:
+            return (Theme.faint, "connecting…")
+        case .live:
+            return (Theme.good, "live")
+        case .polling:
+            return (Theme.signal, updatedAt.map { "updated \(Numbers.ago($0, now: now))" } ?? "polling")
+        case let .offline(since):
+            guard hasReading else { return (Theme.bad, "server offline") }
+            return (Theme.bad, "server offline · reading from \(Numbers.ago(updatedAt ?? since, now: now))")
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(content.0).frame(width: 6, height: 6)
+            Text(content.1)
+                .font(Theme.small)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+    }
+}
+
+private struct GearMenu: View {
+    let supervisor: ServiceSupervisor?
+    @State private var launchAtLogin = LoginItem.isEnabled
+
+    var body: some View {
+        Menu {
+            Toggle("Launch at login", isOn: Binding(
+                get: { launchAtLogin },
+                set: { on in
+                    try? LoginItem.setEnabled(on)
+                    launchAtLogin = LoginItem.isEnabled
+                }
+            ))
+            if let supervisor {
+                ManageServicesToggle(supervisor: supervisor)
+                Divider()
+                Button("Restart services") { supervisor.restart() }
+                Button("Show logs") { supervisor.revealLogs() }
+            }
+            Divider()
+            Button("Quit Claude Notch") { NSApp.terminate(nil) }
+        } label: {
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.muted)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 24, height: 24)
+        .help("Settings")
+    }
+}
+
+private struct ManageServicesToggle: View {
+    @ObservedObject var supervisor: ServiceSupervisor
+
+    var body: some View {
+        Toggle("Manage services", isOn: $supervisor.managesServices)
+    }
+}

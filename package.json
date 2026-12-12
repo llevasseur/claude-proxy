@@ -28,6 +28,10 @@
     "admin": "pnpm --filter @agent-proxy/claude-admin dev",
     "summary": "pnpm --filter @agent-proxy/claude-server summary",
     "zellij": "bash scripts/zellij.sh",
+    "notch:build": "bash stacks/claude/notch/scripts/build-app.sh",
+    "notch:install": "bash stacks/claude/notch/scripts/install.sh",
+    "notch:uninstall": "bash stacks/claude/notch/scripts/uninstall.sh",
+    "notch:dev": "swift run --package-path stacks/claude/notch ClaudeNotch --preview",
     "skills:link": "bash scripts/link-project-skills.sh",
     "postinstall": "pnpm run skills:link"
   },
