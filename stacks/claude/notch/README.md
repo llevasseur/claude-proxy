@@ -1,0 +1,104 @@
+# Claude Notch
+
+A macOS menu-bar-less utility that lives at the notch. Hover it to see the 5-hour and weekly
+usage gauges and today's cost. It starts at login and keeps claude's proxy and dashboard
+server running. It reads the server's `/api/usage`, `/api/usage/stream` and `/api/trends` and
+changes nothing there. Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
+and [ADR 0080](../../../docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md).
+
+This is a SwiftPM package, not a pnpm package: no Xcode project, no `package.json`, and
+`pnpm verify` does not build or test it. Swift 6 toolchain (the Command Line Tools are
+enough) and macOS 14 or newer.
+
+## Install
+
+From the main checkout, in a shell where `node` (22.18 or newer) and `pnpm` work:
+
+    pnpm notch:install
+
+It builds the app, quits a running copy, copies `Claude Notch.app` to `~/Applications`,
+writes the config below and launches it. The app turns on launch at login the first time it
+runs; the gear menu toggles it.
+
+Other commands: `pnpm notch:build` (the `.app` in `stacks/claude/notch/.build/` only),
+`pnpm notch:dev` (`swift run` with `--preview`), and
+`bash stacks/claude/notch/scripts/supervisor-selftest.sh` (see Testing).
+
+## Uninstall
+
+    pnpm notch:uninstall
+
+It disables the login item, quits the app and removes it from `~/Applications`. Config and
+logs stay, and the script prints where they are.
+
+## Where things live
+
+| What | Path |
+|---|---|
+| App | `~/Applications/Claude Notch.app` |
+| Config | `~/Library/Application Support/ClaudeNotch/config.json` |
+| Logs | `~/Library/Logs/ClaudeNotch/{proxy,server,admin}.log` |
+| LaunchAgent fallback | `~/Library/LaunchAgents/dev.claude-proxy.notch.plist` |
+
+`config.json` keys: `repoRoot` (the main checkout, never a worktree), `path` (the PATH given
+to the services; an app started at login has only launchd's bare PATH, which is why install
+captures yours), and optional `proxyPort`, `serverPort`, `adminPort` (defaults 8787, 8788,
+5173) and `loginItemMechanism` (`"launchAgent"` skips SMAppService). The file is re-read every
+10 seconds, so a fix takes effect without relaunching. Ports set here are passed to the
+services as `CLAUDE_PROXY_PORT`, `CLAUDE_SERVER_PORT` and `ADMIN_PORT`.
+
+## How services are handled
+
+- Every 10 seconds each port is probed: `GET /api/health` for the server, a TCP connect for
+  the proxy (it has no health route, and a request to it is forwarded upstream).
+- A port that answers is **adopted**: shown as running, never started again, never stopped by
+  the app.
+- A port that does not answer is started with `pnpm` from the repo root (`pnpm --filter
+  @agent-proxy/claude-proxy start`, `pnpm --filter @agent-proxy/claude-server start`), each in
+  its own process group so quitting stops `pnpm` and the `node` under it.
+- An exited service is restarted after a growing delay. After 5 quick failures it shows the
+  last log line and stops retrying until you restart services from the menu.
+- "Dashboard" opens `http://localhost:5173/`, starting `pnpm admin` first if nothing answers.
+- "Manage services" off stops what the app started and stops it starting anything.
+
+net-server is not managed.
+
+## Handing the ports to zellij
+
+`pnpm zellij` asks the app for the ports before it opens its panes. `scripts/zellij.sh` runs
+the installed binary with `--release-services`, and the running app stops the proxy and
+server it started and spawns nothing for 90 seconds. The panes bind the ports, and the app
+adopts them on its next 10 second check. Services the app only adopted are not touched, so
+the call does nothing when zellij was started first.
+
+When the zellij session ends, the app waits for an adopted service to stay silent for three
+checks (about 30 seconds) and then starts it again itself. That wait is also what keeps a
+`tsx watch` restart inside a pane from losing its port to the app.
+
+Only claude's `scripts/zellij.sh` does this. Start the services any other way while the app
+owns them and they fail with `EADDRINUSE`; turn "Manage services" off in the gear menu or
+quit the app first.
+
+If the app is force-quit, its services can keep running. The next launch adopts them.
+
+## Troubleshooting
+
+- **A service shows failed with "No repo root configured" or "not a claude-proxy checkout".**
+  Run `pnpm notch:install` from the main checkout, or fix `repoRoot` in `config.json`.
+- **"pnpm not found on PATH".** Add pnpm's directory to `path` in `config.json`, or reinstall
+  from a shell where `pnpm` works.
+- **A service shows failed with a log line.** Open the log from the menu ("Show logs") or
+  read `~/Library/Logs/ClaudeNotch/<name>.log`.
+- **Launch at login does not take effect.** Check System Settings, General, Login Items. If
+  the app is listed as awaiting approval, approve it. To force the LaunchAgent route, set
+  `"loginItemMechanism": "launchAgent"` and toggle launch at login off and on. Never have
+  both active: toggling always removes the other.
+- **After rebuilding, the login item stops working.** An ad-hoc signature changes with each
+  build. Toggle launch at login off and on, or run `pnpm notch:install` again.
+
+## Testing
+
+`swift test --package-path stacks/claude/notch` runs the core tests.
+`scripts/supervisor-selftest.sh` runs the supervisor against a fake repo, a fake `pnpm` and
+ports 18787 and 18788 under a scratch HOME: spawn, restart, adoption, give-up, and that
+quitting reaps the grandchild processes. It touches nothing real.

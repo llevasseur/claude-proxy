@@ -25,6 +25,17 @@ if ! env_report="$(bash scripts/proxy-store-env.sh --check 2>&1)"; then
   fi
 fi
 
+# The notch app starts the proxy and server at login when nothing else has, and then holds
+# their ports — every pane below would fail with EADDRINUSE. Ask it to stop the ones it
+# started; it adopts the panes' processes once they answer, and takes the services back
+# after this session ends. A no-op when the app is not installed, not running, or only
+# adopted what it found. See stacks/claude/notch/README.md.
+notch_bin="${HOME}/Applications/Claude Notch.app/Contents/MacOS/ClaudeNotch"
+if [ -x "${notch_bin}" ]; then
+  "${notch_bin}" --release-services >&2 ||
+    echo "Claude Notch did not release its services — panes may fail with EADDRINUSE; quit it from its gear menu." >&2
+fi
+
 unset ZELLIJ ZELLIJ_SESSION_NAME
 zellij --new-session-with-layout .zellij/claude-proxy.kdl options \
   --session-name "${SESSION_NAME}" \

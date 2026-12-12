@@ -18,6 +18,12 @@ process — a LaunchAgent or any always-on machine-side component is deliberatel
 scope ([decision internet-spend 005](docs/adrs/0072-collector-residency.md)),
 so data exists only while net-server runs.
 
+**`stacks/claude/notch` is Swift, not a pnpm package.** Claude Notch is a SwiftPM macOS app
+(login item, notch gauges, supervisor for claude's proxy and server; ADR 0080). It has no
+`package.json` and no Xcode project, so `pnpm -r` skips it and `verify` never builds or tests
+it. Build with `pnpm notch:build` (or `swift build`/`swift test --package-path
+stacks/claude/notch`), install with `pnpm notch:install`. Details in its README.
+
 Every package is scoped `@agent-proxy/<stack>-<package>` — `@agent-proxy/claude-server`,
 `@agent-proxy/codex-proxy`, `@agent-proxy/ox-core`. Bins are untouched by that scoping.
 

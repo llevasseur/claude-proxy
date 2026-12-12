@@ -1,0 +1,57 @@
+{
+  "digests": [
+    {
+      "date": "2026-12-11",
+      "requestCount": 189,
+      "tokens": {
+        "input": 430,
+        "output": 108166,
+        "cacheRead": 21107655,
+        "cacheCreation": 660628,
+        "realInput": 21768713,
+        "cacheHitRatio": 0.9696326558212238
+      },
+      "cost": {
+        "input": 0.0016399999999999978,
+        "output": 2.1015899999999994,
+        "cacheWrite": 3.129447500000002,
+        "cacheRead": 4.221530999999999,
+        "total": 9.454208499999995
+      },
+      "models": {
+        "claude-opus-5-5": 172,
+        "claude-sonnet-5-5": 17
+      }
+    },
+    {
+      "date": "2026-12-12",
+      "requestCount": 1043,
+      "tokens": {
+        "input": 19809,
+        "output": 852789,
+        "cacheRead": 148185823,
+        "cacheCreation": 4264685,
+        "realInput": 152470317,
+        "cacheHitRatio": 0.9718994878196522
+      },
+      "cost": {
+        "input": 0.08035199999999708,
+        "output": 21.27371999999998,
+        "cacheWrite": 25.202312500000005,
+        "cacheRead": 30.32583525,
+        "total": 76.88221975
+      },
+      "models": {
+        "claude-opus-5-5": 958,
+        "claude-fable-5-2": 85
+      }
+    }
+  ],
+  "meta": {
+    "days": 7,
+    "files": 1232,
+    "parseErrors": 0,
+    "archivedDays": 0,
+    "unfilterableDays": 0
+  }
+}

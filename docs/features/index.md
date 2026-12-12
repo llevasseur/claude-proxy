@@ -15,6 +15,7 @@ Add one with `okq new feature "<title>"`.
 | Alive View | [alive-view.md](alive-view.md) |
 | Background jobs browser | [background-jobs-browser.md](background-jobs-browser.md) |
 | Bike (codex) — live sanitized usage overview | [codex-bike.md](codex-bike.md) |
+| Claude Notch | [notch-app.md](notch-app.md) |
 | Car (codex) — durable history, trends, ranges, and model filters | [codex-car.md](codex-car.md) |
 | Commands eval | [commands-eval.md](commands-eval.md) |
 | Concepts page | [concepts-page.md](concepts-page.md) |

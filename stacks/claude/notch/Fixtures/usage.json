@@ -1,0 +1,64 @@
+{
+  "usage": {
+    "windows": [
+      {
+        "kind": "5h",
+        "label": "5-hour window",
+        "utilization": 0.33,
+        "resetsAt": "2026-12-12T21:10:00.350Z",
+        "source": "live",
+        "learned": null,
+        "usedUnits": null,
+        "limitUnits": null,
+        "coverage": 1,
+        "pace": {
+          "status": "on-pace",
+          "elapsed": 0.38899288888888894,
+          "projected": 0.8483445569984712,
+          "exhaustsInMs": 14215921.93939394,
+          "blurb": "Tracking close to the 5-hour window limit — 33% used, projecting about 85% by the time it resets in 3h 3m. Within limits, but not much slack."
+        }
+      },
+      {
+        "kind": "week",
+        "label": "Weekly window",
+        "utilization": 0.05,
+        "resetsAt": "2026-12-19T12:00:00.350Z",
+        "source": "live",
+        "learned": null,
+        "usedUnits": null,
+        "limitUnits": null,
+        "coverage": 1,
+        "pace": {
+          "status": "aggressive",
+          "elapsed": 0.03637875661375667,
+          "projected": 1.374428503174637,
+          "exhaustsInMs": 418035568.00000054,
+          "blurb": "Using the Weekly window allowance faster than it refills — 5% spent with 96% of the window left, so you'd hit the cap in about 4d 20h — 1d 21h short of the reset. Ease off to stay under it."
+        }
+      },
+      {
+        "kind": "weekFable",
+        "label": "Weekly Fable",
+        "utilization": 0.05,
+        "resetsAt": "2026-12-19T12:00:00.350Z",
+        "source": "live",
+        "learned": null,
+        "usedUnits": null,
+        "limitUnits": null,
+        "coverage": 1,
+        "pace": {
+          "status": "aggressive",
+          "elapsed": 0.03637875661375667,
+          "projected": 1.374428503174637,
+          "exhaustsInMs": 418035568.00000054,
+          "blurb": "Using the Weekly Fable allowance faster than it refills — 5% spent with 96% of the window left, so you'd hit the cap in about 4d 20h — 1d 21h short of the reset. Ease off to stay under it."
+        }
+      }
+    ],
+    "unavailable": null,
+    "observedAt": "2026-12-12T18:05:48.671Z",
+    "meta": { "requests": 1232, "fromHeaders": 3 }
+  },
+  "meta": { "files": 1232, "parseErrors": 0 }
+}

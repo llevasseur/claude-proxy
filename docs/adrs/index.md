@@ -128,5 +128,6 @@ likely to collide.
 | A keep-alive ping never enters handle, and is ledgered in warm.json rather than the audit corpus | [0077-a-ping-never-enters-handle.md](0077-a-ping-never-enters-handle.md) |
 | The measured resume rate is below break-even, and the 8-hour default ships anyway | [0078-resume-rate-is-below-break-even.md](0078-resume-rate-is-below-break-even.md) |
 | warm.json ships without a dashboard card | [0079-warm-json-ships-without-a-dashboard-card.md](0079-warm-json-ships-without-a-dashboard-card.md) |
+| The notch app is a native SwiftPM login item that supervises claude's proxy and server | [0080-notch-app-supervises-claude-proxy-and-server.md](0080-notch-app-supervises-claude-proxy-and-server.md) |
 | Legacy ADR identifier map | [legacy-map.md](legacy-map.md) |
 <!-- okq:index:end -->
