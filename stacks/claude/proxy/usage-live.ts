@@ -124,7 +124,6 @@ export function parseRetryAfter(value: string | null | undefined, now: number = 
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
-/** The headers the usage endpoint is asked with. */
 type UsageHeaders = { authorization: string; 'content-type': string; 'anthropic-beta'?: string };
 
 /** Poll once and write `<logDir>/usage-live.json` on success, reporting what happened. */

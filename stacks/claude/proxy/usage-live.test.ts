@@ -141,7 +141,6 @@ test('backs a 429 off by doubling up to the cap, and logs the streak once', () =
 
 test('waits at least as long as Retry-After asks', () => {
   assert.equal(nextPoll(initialSchedule(), http(429, 20 * MIN), MIN).delayMs, 20 * MIN);
-  // A short Retry-After never undercuts the backoff.
   assert.equal(nextPoll(initialSchedule(), http(429, 1000), MIN).delayMs, 2 * MIN);
 });
 
