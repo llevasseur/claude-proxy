@@ -124,17 +124,25 @@ export function parseRetryAfter(value: string | null | undefined, now: number = 
   return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
+/** The headers the usage endpoint is asked with. */
+type UsageHeaders = { authorization: string; 'content-type': string; 'anthropic-beta'?: string };
+
 /** Poll once and write `<logDir>/usage-live.json` on success, reporting what happened. */
 export async function pollUsage(logDir: string, fetchImpl: FetchLike = nativeFetch): Promise<PollOutcome> {
   if (!auth) return { kind: 'no-credential' };
   const bearer = auth.authorization;
-  const headers: Record<string, string> = { authorization: bearer, 'content-type': 'application/json' };
+  const headers: UsageHeaders = { authorization: bearer, 'content-type': 'application/json' };
   if (auth.beta) headers['anthropic-beta'] = auth.beta;
   let payload: JsonValue;
   try {
     const res = await fetchImpl(USAGE_URL, { headers, signal: AbortSignal.timeout(5000) });
     if (!res.ok) {
-      return { kind: 'http', status: res.status, retryAfterMs: parseRetryAfter(res.headers?.get('retry-after')), bearer };
+      return {
+        kind: 'http',
+        status: res.status,
+        retryAfterMs: parseRetryAfter(res.headers?.get('retry-after')),
+        bearer,
+      };
     }
     payload = await res.json();
   } catch (cause) {
@@ -177,19 +185,22 @@ export const BACKOFF_CAP_MS = 30 * 60_000;
 /** A `Retry-After` past this is treated as this; nothing here should go quiet for a day. */
 const RETRY_AFTER_CAP_MS = 6 * 60 * 60_000;
 
+/** What {@link nextPoll} decides: the next schedule, the wait before the next tick, and at most one line to log. */
+export interface PollStep {
+  schedule: PollSchedule;
+  delayMs: number;
+  log: string | null;
+}
+
 /**
- * The next schedule, how long to wait before the next tick, and at most one line to log.
+ * Advance the schedule by one poll's outcome.
  *
  * A 401 pauses rather than backs off: retrying a rejected token can never succeed, and the
  * only cure is a fresh bearer arriving through {@link noteAuth}. Every other failure doubles
  * the wait from `intervalMs` up to {@link BACKOFF_CAP_MS}, stretched further by a `Retry-After`.
  * Without that, a 429 retried every minute keeps the rate limit's window full for good.
  */
-export function nextPoll(
-  schedule: PollSchedule,
-  outcome: PollOutcome,
-  intervalMs: number,
-): { schedule: PollSchedule; delayMs: number; log: string | null } {
+export function nextPoll(schedule: PollSchedule, outcome: PollOutcome, intervalMs: number): PollStep {
   if (outcome.kind === 'no-credential') return { schedule, delayMs: intervalMs, log: null };
   if (outcome.kind === 'ok') {
     const log = schedule.lastLogged ? 'usage poll recovered' : null;
@@ -204,7 +215,8 @@ export function nextPoll(
   }
   const failures = schedule.failures + 1;
   const backoff = Math.min(intervalMs * 2 ** failures, BACKOFF_CAP_MS);
-  const retryAfter = outcome.kind === 'http' && outcome.retryAfterMs != null ? Math.min(outcome.retryAfterMs, RETRY_AFTER_CAP_MS) : 0;
+  const retryAfter =
+    outcome.kind === 'http' && outcome.retryAfterMs != null ? Math.min(outcome.retryAfterMs, RETRY_AFTER_CAP_MS) : 0;
   const delayMs = Math.max(backoff, retryAfter);
   const next = { failures, rejectedBearer: null, lastLogged: status };
   const log = fresh ? `usage poll failed: ${status}, backing off (next in ${Math.round(delayMs / 1000)}s)` : null;
