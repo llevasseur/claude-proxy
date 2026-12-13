@@ -12,10 +12,16 @@ if let code = ReleaseCommand.handleCommandLine(CommandLine.arguments) {
 
 // One notch, one panel: a second copy would draw over the first and fight it for the ports.
 let isPreview = CommandLine.arguments.contains { $0.hasPrefix("--preview") }
+if !isPreview {
+    Lifecycle.begin()
+}
 if !isPreview, let bundleID = Bundle.main.bundleIdentifier {
     let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
         .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
-    if !others.isEmpty { exit(0) }
+    if let first = others.first {
+        Lifecycle.record("another copy is already running (pid \(first.processIdentifier)); this launch exits")
+        exit(0)
+    }
 }
 
 // An agent app: no Dock icon, no main menu, one panel in the notch.

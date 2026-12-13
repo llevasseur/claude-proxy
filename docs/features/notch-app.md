@@ -58,6 +58,9 @@ install time.
 
 - It does not supervise net-server.
 - `pnpm zellij` asks the app to release the proxy and server it started before opening its
-  panes, and the app adopts the panes' processes afterwards. Starting the services any
+  panes, and the app adopts the panes' processes afterwards. When the app is installed but
+  not running, `pnpm zellij` starts it with `--yield-services`, so it waits for the panes
+  instead of taking their ports. Its own launches, quits and their reasons, and termination
+  signals go to `~/Library/Logs/ClaudeNotch/lifecycle.log`. Starting the services any
   other way while the app owns them collides on their ports. Turn "Manage services" off or
   quit the app first.

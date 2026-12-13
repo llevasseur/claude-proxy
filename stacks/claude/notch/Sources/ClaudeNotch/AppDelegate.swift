@@ -30,6 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.store = store
         if let supervisor {
+            // `scripts/zellij.sh` launches the app this way when it was not running, so it
+            // spawns nothing while the panes it is about to open bind the ports.
+            if args.contains("--yield-services") {
+                Lifecycle.record("launched with --yield-services: starting nothing for the hand-over window")
+                supervisor.yieldToExternal()
+            }
             supervisor.start()
             store.start()
             enableLoginItemOnFirstRun()
@@ -69,7 +75,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? LoginItem.setEnabled(true)
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if supervisor != nil { Lifecycle.recordQuitRequest() }
+        return .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        if supervisor != nil { Lifecycle.record("terminating: stopping the services this app started") }
         store?.stop()
         supervisor?.stopOwned()
     }
