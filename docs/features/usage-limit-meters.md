@@ -25,7 +25,8 @@ of the bar marks the utilization the current rate projects to by reset.
 
 **Anthropic's own figures, polled.** The proxy asks
 `GET https://api.anthropic.com/api/oauth/usage` — the endpoint Claude Code's own `/usage`
-panel reads — once a minute, and writes the answer to `logs/usage-live.json`. A window
+panel reads — every 60 seconds, backing off on failure, and writes the answer to
+`logs/usage-live.json`. A window
 sourced from it is exact: Anthropic's percentage and Anthropic's reset instant, no ceiling
 guessed at and no coverage caveat. It is the only exact source on a subscription account,
 because such traffic comes back with no rate-limit headers at all.
@@ -299,8 +300,11 @@ requests were captured at all no estimated window is emitted, because a 0% meter
 - `packages/core/src/time.ts` — `dayStartMs` resolves a day label to the instant local midnight
   opens it, applying the zone offset twice so the changeover days land right.
 - `proxy/usage-live.ts` — the 60-second poll and the token it holds in memory. `noteAuth` takes
-  the bearer off each forwarded request; `pollOnce` writes `usage-live.json` atomically and
-  leaves the old file alone on failure.
+  the bearer off each forwarded request; `pollUsage` writes `usage-live.json` atomically,
+  leaves the old file alone on failure and reports the outcome, and `pollOnce` wraps it to
+  answer only whether a reading was written. On failure `nextPoll` doubles the wait up to 30
+  minutes, stretched by `Retry-After`; a 401 pauses polling until `noteAuth` sees a different
+  bearer.
 - `server/src/usage-live.ts` — reads that file, expires the percentages after five minutes, and
   rolls stale reset instants forward into the current window.
 - `server/src/usage-history.ts` — `loadArchivedUsage` (the archived sidecars plus which days are
