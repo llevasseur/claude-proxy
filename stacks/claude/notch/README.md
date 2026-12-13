@@ -38,6 +38,7 @@ logs stay, and the script prints where they are.
 | App | `~/Applications/Claude Notch.app` |
 | Config | `~/Library/Application Support/ClaudeNotch/config.json` |
 | Logs | `~/Library/Logs/ClaudeNotch/{proxy,server,admin}.log` |
+| App lifecycle | `~/Library/Logs/ClaudeNotch/lifecycle.log` |
 | LaunchAgent fallback | `~/Library/LaunchAgents/dev.claude-proxy.notch.plist` |
 
 `config.json` keys: `repoRoot` (the main checkout, never a worktree), `path` (the PATH given
@@ -71,6 +72,11 @@ server it started and spawns nothing for 90 seconds. The panes bind the ports, a
 adopts them on its next 10 second check. Services the app only adopted are not touched, so
 the call does nothing when zellij was started first.
 
+When the app is installed but not running, `scripts/zellij.sh` starts it after that step with
+`open -g "$HOME/Applications/Claude Notch.app" --args --yield-services`. That flag makes a fresh
+launch spawn nothing for the same 90 seconds, so the panes still bind the ports and the app
+adopts them. Without it, an app that died would stay gone until the next login.
+
 When the zellij session ends, the app waits for an adopted service to stay silent for three
 checks (about 30 seconds) and then starts it again itself. That wait is also what keeps a
 `tsx watch` restart inside a pane from losing its port to the app.
@@ -83,6 +89,13 @@ If the app is force-quit, its services can keep running. The next launch adopts 
 
 ## Troubleshooting
 
+- **The app is not running and nothing says why.** Read the last lines of
+  `~/Library/Logs/ClaudeNotch/lifecycle.log`. Each launch, quit request and its reason (gear
+  menu, logout, restart, shutdown, or a quit sent by another process), SIGTERM, SIGINT and
+  SIGHUP, sleep and wake, and the process exit gets a line. If the last line is something
+  other than `process exit`, the process was killed outright (SIGKILL or a crash), so check
+  `~/Library/Logs/DiagnosticReports` next. A signal now quits the app the ordinary way, which
+  also stops the services it started.
 - **A service shows failed with "No repo root configured" or "not a claude-proxy checkout".**
   Run `pnpm notch:install` from the main checkout, or fix `repoRoot` in `config.json`.
 - **"pnpm not found on PATH".** Add pnpm's directory to `path` in `config.json`, or reinstall

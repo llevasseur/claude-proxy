@@ -225,3 +225,30 @@ func meter(_ kind: String, util: Double, status: PaceStatus, projected: Double? 
         #expect(p.feed(line: "\r") == SSEEvent(name: "update", data: "x\ny"))
     }
 }
+
+@Suite struct LifecycleTextTests {
+    @Test func linesCarryTimePidAndEvent() {
+        let line = LifecycleText.line("launch", at: Date(timeIntervalSince1970: 0), pid: 42)
+        #expect(line == "1970-01-01T00:00:00.000Z [42] launch\n")
+    }
+
+    @Test func fourCharacterCodes() {
+        #expect(LifecycleText.code("quit") == 0x7175_6974)
+        #expect(LifecycleText.code("why?") == 0x7768_793F)
+    }
+
+    @Test func namesQuitReasons() {
+        #expect(LifecycleText.quitReason(appleEventReason: LifecycleText.code("shut")) == "shutdown")
+        #expect(LifecycleText.quitReason(appleEventReason: LifecycleText.code("rlgo")) == "logout")
+        #expect(LifecycleText.quitReason(appleEventReason: LifecycleText.code("rrst")) == "restart (asked to confirm)")
+        #expect(LifecycleText.quitReason(appleEventReason: nil).hasPrefix("quit Apple Event from another process"))
+        #expect(LifecycleText.quitReason(appleEventReason: LifecycleText.code("zzzz")).hasSuffix("'zzzz'"))
+    }
+
+    @Test func namesSignals() {
+        #expect(LifecycleText.signalName(15) == "SIGTERM")
+        #expect(LifecycleText.signalName(2) == "SIGINT")
+        #expect(LifecycleText.signalName(1) == "SIGHUP")
+        #expect(LifecycleText.signalName(9) == "signal 9")
+    }
+}

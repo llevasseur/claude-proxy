@@ -100,7 +100,10 @@ private struct GearMenu: View {
                 Button("Show logs") { supervisor.revealLogs() }
             }
             Divider()
-            Button("Quit Claude Notch") { NSApp.terminate(nil) }
+            Button("Quit Claude Notch") {
+                Lifecycle.quitReason = "gear menu Quit"
+                NSApp.terminate(nil)
+            }
         } label: {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 12, weight: .semibold))
