@@ -1,0 +1,13 @@
+{
+  "name": "@agent-proxy/claude-widget",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scriptable iPhone widget showing claude's usage gauges and cost, read from claude's server over Tailscale.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test claude-widget.test.mjs"
+  }
+}

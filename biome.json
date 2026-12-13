@@ -192,6 +192,26 @@
           }
         }
       }
+    },
+    {
+      "includes": ["stacks/claude/widget/claude-widget.js"],
+      "javascript": {
+        "globals": [
+          "args",
+          "config",
+          "Color",
+          "DrawContext",
+          "FileManager",
+          "Font",
+          "ListWidget",
+          "Path",
+          "Point",
+          "Rect",
+          "Request",
+          "Script",
+          "Size"
+        ]
+      }
     }
   ],
   "assist": {

@@ -3,7 +3,7 @@
 A macOS menu-bar-less utility that lives at the notch. Hover it to see the 5-hour and weekly
 usage gauges and today's cost. It starts at login and keeps claude's proxy and dashboard
 server running. It reads the server's `/api/usage`, `/api/usage/stream` and `/api/trends` and
-changes nothing there. Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
+changes nothing there. The same numbers on an iPhone widget: [`../widget`](../widget/README.md). Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
 and [ADR 0080](../../../docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md).
 
 This is a SwiftPM package, not a pnpm package: no Xcode project, no `package.json`, and
