@@ -12,6 +12,7 @@ This project has not cut a release yet, so everything below sits under
 
 ### Added
 
+- **An iPhone home-screen and Lock Screen widget with Claude Notch's numbers.** A [Scriptable](https://scriptable.app) script shows the usage gauges plus today's and the last seven days' cost, in small, medium and Lock Screen sizes. It reads claude's server through `tailscale serve`, so the server still binds localhost only. When the Mac does not answer, it shows the last reading with an "as of" time instead of an error. Setup is in [`stacks/claude/widget`](stacks/claude/widget/README.md).
 - **Claude Notch, a macOS notch app that starts at login, shows usage gauges and cost on hover, and keeps the proxy and server running.** It adopts a proxy or server that already answers (a zellij pane, say), starts the rest from the main checkout, and stops only what it started. Build and install with `pnpm notch:install`; it is a SwiftPM package under [`stacks/claude/notch`](stacks/claude/notch/README.md) outside `verify`. See [the feature doc](docs/features/notch-app.md) and [ADR 0080](docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md).
 - **A portable template for global agent defaults.** [docs/global-agent-defaults.md](docs/global-agent-defaults.md) holds the coding, documentation-first and collaboration defaults as a block ready to copy into `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md` on another machine.
 
