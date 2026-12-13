@@ -9,13 +9,13 @@ public enum LifecycleText {
         return "\(formatter.string(from: date)) [\(pid)] \(event)\n"
     }
 
-    /// A four-character Apple Event code as its 32-bit value, e.g. `code("quit")`.
+    /// A four-character Apple Event code as its 32-bit value.
     public static func code(_ text: String) -> UInt32 {
         text.utf8.prefix(4).reduce(0) { $0 << 8 | UInt32($1) }
     }
 
     /// The `keyAEQuitReason` attribute of a quit Apple Event, in words. No attribute means
-    /// another process sent a plain quit (`osascript`, `install.sh`, Activity Monitor's Quit).
+    /// another process sent a plain quit.
     public static func quitReason(appleEventReason reason: UInt32?) -> String {
         guard let reason else { return "quit Apple Event from another process (no logout or shutdown reason)" }
         switch reason {

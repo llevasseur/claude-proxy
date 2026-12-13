@@ -4,10 +4,8 @@ import NotchCore
 
 /// The app's record of its own life, in `~/Library/Logs/ClaudeNotch/lifecycle.log`.
 ///
-/// The service logs only grow when the app spawns something, so an app that only adopted
-/// zellij's processes and then went away left no trace at all. This file records each launch,
-/// why a quit was asked for, termination signals, sleep and wake, and the process exit, so a
-/// missing app can be dated and explained from the last lines.
+/// Records each launch, why a quit was asked for, termination signals, sleep and wake, and
+/// the process exit.
 enum Lifecycle {
     static var logURL: URL { ServiceConfig.logDirectory.appendingPathComponent("lifecycle.log") }
 
@@ -39,9 +37,7 @@ enum Lifecycle {
         observeWorkspace()
     }
 
-    /// SIGTERM, SIGINT and SIGHUP used to end the process on the spot, skipping
-    /// `applicationWillTerminate` and leaving the services it started running. Each is now
-    /// recorded and turned into an ordinary quit.
+    /// Records SIGTERM, SIGINT and SIGHUP and turns each into an ordinary quit.
     private static func installSignalHandlers() {
         for sig in [SIGTERM, SIGINT, SIGHUP] {
             signal(sig, SIG_IGN)
