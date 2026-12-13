@@ -101,7 +101,7 @@ function scaled(value, suffixes) {
   return s.replace(/\.0$/, '') + suffixes[i];
 }
 
-/** `$76.74` under a thousand, `$1.2K` above, as Notch's `Format.usd`. */
+/** Dollars as Notch's `Format.usd`: cents under a thousand, `K` above. */
 function formatUsd(value) {
   const sign = value < 0 ? '-' : '';
   const a = Math.abs(value);
@@ -115,7 +115,7 @@ function formatPercent(fraction) {
   return `${Math.round(fraction * 100)}%`;
 }
 
-/** `3h 3m`, `4d 20h`, `12m`, `<1m`; two units at most. */
+/** Duration in at most two units. */
 function formatDuration(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return '0m';
   const totalMin = Math.floor(ms / 60000);
@@ -135,7 +135,7 @@ function resetsIn(resetsAt, now) {
   return formatDuration(at - now.getTime());
 }
 
-/** `as of 3:42 PM`, with the date in front when the reading is not from today. */
+/** "as of" label; the date is added when the reading is not from today. */
 function staleLabel(at, now) {
   const hours = at.getHours() % 12 || 12;
   const minutes = String(at.getMinutes()).padStart(2, '0');
