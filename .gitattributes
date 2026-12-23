@@ -1,6 +1,6 @@
 # Every branch prepends to the top of CHANGELOG.md, so two branches in flight
 # always conflict on the same first lines; union keeps both sides' added lines.
-# Deliberate — see the repository map in AGENTS.md before changing it.
+# Deliberate — see docs/specs/repository-tooling.md before changing it.
 #
 # The pattern has no slash, so git matches it at ANY depth, not just here. That
 # is left as it is on purpose, and the reasoning is worth keeping because the
