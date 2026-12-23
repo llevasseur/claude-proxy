@@ -14,4 +14,5 @@
 | Car architecture (codex) | [codex-car-architecture.md](codex-car-architecture.md) |
 | Bike architecture (ox-alpha) | [ox-alpha-bike-architecture.md](ox-alpha-bike-architecture.md) |
 | Capture storage and retention (ox-alpha) | [ox-alpha-capture-retention.md](ox-alpha-capture-retention.md) |
+| Repository tooling | [repository-tooling.md](repository-tooling.md) |
 <!-- okq:index:end -->

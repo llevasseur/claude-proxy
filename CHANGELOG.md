@@ -16,6 +16,10 @@ This project has not cut a release yet, so everything below sits under
 - **Claude Notch, a macOS notch app that starts at login, shows usage gauges and cost on hover, and keeps the proxy and server running.** It adopts a proxy or server that already answers (a zellij pane, say), starts the rest from the main checkout, and stops only what it started. Build and install with `pnpm notch:install`; it is a SwiftPM package under [`stacks/claude/notch`](stacks/claude/notch/README.md) outside `verify`. See [the feature doc](docs/features/notch-app.md) and [ADR 0080](docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md).
 - **A portable template for global agent defaults.** [docs/global-agent-defaults.md](docs/global-agent-defaults.md) holds the coding, documentation-first and collaboration defaults as a block ready to copy into `~/.claude/CLAUDE.md` or `~/.codex/AGENTS.md` on another machine.
 
+### Changed
+
+- **`AGENTS.md` is about a quarter of its former size, so every agent session starts with less to read.** It keeps the rules and the known failures; the reasons behind the tooling rules now live in [docs/specs/repository-tooling.md](docs/specs/repository-tooling.md). It also corrects the stack count, net's package path and where claude's proxy writes its logs.
+
 ### Fixed
 
 - **`pnpm zellij` brings Claude Notch back when it is installed but not running, and Notch now logs its own lifecycle.** The script starts the app with `--yield-services` after the release step, so it waits for the panes to bind their ports instead of taking them. `~/Library/Logs/ClaudeNotch/lifecycle.log` records each launch, the reason for each quit (gear menu, logout, restart, shutdown or another process), SIGTERM, SIGINT and SIGHUP, sleep and wake, and the exit, so an app that has gone missing can be explained from the log. A termination signal now quits the app the ordinary way, which also stops the services it started.
