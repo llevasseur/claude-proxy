@@ -100,6 +100,8 @@ worktree lacks, rebuilds the skill links and installs dependencies.
   paths. Drop the fallbacks once every device has moved them.
 - **A file found at neither path is only reported as a skip.** The processes then run on
   defaults instead of failing, so read the script's output.
+- **Only the root `logs/` is linked.** claude's proxy and server read `stacks/claude/logs/`, so a
+  worktree sees none of the main checkout's captures unless `LOG_DIR` points there.
 - **`--print-verify-contract` prints JSON and does nothing else.** It answers from the main
   checkout and from outside a repository, because `/verify` asks from there. The boot command it
   names, [dev-boot.sh](../../scripts/dev-boot.sh), waits for the API before starting Vite, so one

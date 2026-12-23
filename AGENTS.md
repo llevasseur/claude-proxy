@@ -26,8 +26,9 @@ One pnpm workspace holding four stacks. The first three were separate repositori
   or tests it. Use `pnpm notch:build` and
   `swift test --package-path stacks/claude/notch`. See
   [its README](stacks/claude/notch/README.md).
-- `docs/` is an OKF bundle: features, specs, ADRs, roadmap, wayfinder campaigns and history.
-  Query it with `okq` before re-deriving a decision from source.
+- `docs/` is an OKF bundle: features, specs, ADRs, roadmap and wayfinder campaigns. Query it with
+  `okq` before re-deriving a decision from source. `okq` does not index `docs/history/`, the
+  commit maps from the absorbed repositories.
 
 ### Inside the claude stack
 
@@ -58,8 +59,9 @@ One pnpm workspace holding four stacks. The first three were separate repositori
 
 ## Running and ports
 
-`pnpm zellij` opens one stack's processes in a session. From a stack directory, `pnpm proxy`,
-`pnpm server` and `pnpm admin` start them individually. Layouts, default ports and the variable
+`pnpm zellij` opens one stack's processes in a session. `pnpm proxy`, `pnpm server` and
+`pnpm admin` start them individually: from the repository root for claude, and from the stack
+directory for codex and ox-alpha. net has only `pnpm server`. Layouts, default ports and the variable
 each one reads are in [.zellij/README.md](.zellij/README.md).
 
 - **Change no default port**, including the ones that collide: claude's and ox's servers share
@@ -77,9 +79,9 @@ The reasons behind these rules are in
 [docs/specs/repository-tooling.md](docs/specs/repository-tooling.md). Read it before changing
 lint, git or bootstrap configuration.
 
-- `my-command-tools verify` runs every gate. Narrower: `pnpm check` (Biome plus the package-name,
-  docs and CSS gates), `pnpm typecheck`, `pnpm test`, and `pnpm anti:slop` (oxlint).
-  `pnpm format` fixes formatting.
+- `my-command-tools verify` runs every gate except `pnpm anti:slop` (oxlint), which CI also
+  requires, so run that separately. Narrower: `pnpm check` (Biome plus the package-name, docs and
+  CSS gates), `pnpm typecheck` and `pnpm test`. `pnpm format` fixes formatting.
 - Suppress a lint rule per site with a stated reason; do not turn it off.
 - **A bare px size fails lint in every stack's CSS.** Use a `--space-N`, `--text-N` or
   `--radius-N` token, or add a named one if no step fits. The plugin cannot be scoped to one
@@ -108,15 +110,19 @@ lint, git or bootstrap configuration.
 - **Add `--silent` before `--filter` when parsing a script's `--json`.** Otherwise pnpm's own
   lines can break the parser.
 - Prefix `LC_ALL=C` to `sed` or `grep` over `logs/`, which holds non-UTF-8 bytes.
+- Do not read `@{u}` on a branch that may never have been pushed. Push with `-u` first, or
+  tolerate the missing upstream.
 - Quote globs meant for the program; the shell is zsh, and an unmatched one aborts the command.
 - Set a long timeout for installs, full test runs and `verify`. Run servers and watchers in the
   background with a log file.
 
 ## Known failures
 
-- **`ERR_MODULE_NOT_FOUND`, or missing `logs/` or env files, in a worktree:** it was never
+- **`ERR_MODULE_NOT_FOUND`, or missing env files, in a worktree:** it was never
   bootstrapped. Run `bash scripts/bootstrap-worktree.sh` inside it and read the output, since a
   missing env file is only reported as a skip. Nothing needs building.
+- **claude's dashboard is empty in a worktree:** bootstrap links only the root `logs/`, not
+  `stacks/claude/logs/`. Set `LOG_DIR` to the main checkout's `stacks/claude/logs`.
 - **`'main' is already used by worktree`:** create the branch with
   `my-command-tools worktree begin --branch <type>/<summary>`, which cuts it from `origin/main`.
 - **`the branch '<name>' is not fully merged`:** confirm the work reached origin or its PR merged
