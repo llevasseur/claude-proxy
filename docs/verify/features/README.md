@@ -23,34 +23,35 @@ Each file has the same five parts: **What it is**, **Reach it**, **Drive it**, *
 
 ## Start the app
 
-A real dashboard may be running on this machine and carrying live Claude sessions, so never drive this map against ports 8787, 8788 or 5173. These steps use made-up data, server port 18788 and admin port 15173. Run them from the worktree root, after `bash scripts/bootstrap-worktree.sh`.
+A real dashboard may be running on this machine and carrying live Claude sessions, so never drive this map against ports 8787, 8788 or 5173. These steps use made-up data and two free ports, both kept per worktree, so two worktrees can be checked at once. Run them from the worktree root, after `bash scripts/bootstrap-worktree.sh`.
 
-1. Write the data. The command refuses a directory that is not empty, so remove an old one first (step 5).
+1. Write the data. The command prints the dashboard's address and saves both ports in `env.sh`. It refuses a directory that is not empty, so remove an old one first (step 5).
 
    ```bash
-   node scripts/seed-verify-data.mjs /tmp/claude-proxy-verify
+   node scripts/seed-verify-data.mjs "/tmp/claude-proxy-verify-$(basename "$PWD")"
    ```
 
 2. Start both servers. Load `env.sh` in the same call: it is what keeps the app away from the real logs, the hosted stores, the live proxy and the `claude` command.
 
    ```bash
-   . /tmp/claude-proxy-verify/env.sh && my-command-tools app start --health http://127.0.0.1:15173/
+   . "/tmp/claude-proxy-verify-$(basename "$PWD")/env.sh" && my-command-tools app start --health "http://127.0.0.1:$ADMIN_PORT/"
    ```
 
-3. Prove both are up. The first command must print `"logDir":"/tmp/claude-proxy-verify/logs"` and `"sidecarCount":14`. The second must print `200`.
+3. Prove both are up. The first `curl` must print a `logDir` inside this worktree's own directory and `"sidecarCount":14`. The second must print `200`.
 
    ```bash
-   curl -s http://127.0.0.1:18788/api/health
-   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:15173/
+   . "/tmp/claude-proxy-verify-$(basename "$PWD")/env.sh" &&
+     curl -s "http://127.0.0.1:$CLAUDE_SERVER_PORT/api/health" &&
+     curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:$ADMIN_PORT/"
    ```
 
-4. Open `http://127.0.0.1:15173/`, not `localhost`: the write routes accept that origin only.
+4. Open the address step 1 printed, with `127.0.0.1` and not `localhost`: the write routes accept that origin only. The pull requests page has no repository here and shows an error.
 
 5. Clean up when done, and before starting again on fresh data.
 
    ```bash
    my-command-tools app stop
-   rm -rf /tmp/claude-proxy-verify
+   rm -rf "/tmp/claude-proxy-verify-$(basename "$PWD")"
    ```
 
 ## The data

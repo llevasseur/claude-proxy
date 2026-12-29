@@ -8,6 +8,7 @@
  * Usage: node scripts/seed-verify-data.mjs <new directory>
  */
 import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 
 const target = process.argv[2];
@@ -125,6 +126,20 @@ for (let n = 1; n <= 12; n++) {
   }
 }
 
+/** Two free ports, held open together so they differ. Fixed ones would let another worktree's app answer. */
+async function freePorts() {
+  const servers = [createServer(), createServer()];
+  const ports = await Promise.all(
+    servers.map((server) => new Promise((done) => server.listen(0, '127.0.0.1', () => done(server.address().port)))),
+  );
+  await Promise.all(servers.map((server) => new Promise((done) => server.close(done))));
+  return ports.map(String);
+}
+const [serverPort, adminPort] = await freePorts();
+// Not a git checkout, so the pull requests page cannot read or push the real repository.
+const repo = join(root, 'repo');
+mkdirSync(repo);
+
 // An empty value still beats the one in a linked `.env`, which is what turns a hosted store off.
 const env = {
   LOG_DIR: logs,
@@ -137,11 +152,13 @@ const env = {
   CLAUDE_SHELL_RC: join(root, 'zshrc'),
   CLAUDE_CLI_VERSIONS: join(root, 'cli-versions'),
   MY_COMMAND_JEV_RECORD_DIR: join(root, 'jev'),
+  REPO_DIR: repo,
+  REPO_SLUG: '',
   HOST: '127.0.0.1',
-  CLAUDE_SERVER_PORT: '18788',
-  ADMIN_PORT: '15173',
-  VITE_API_BASE: 'http://127.0.0.1:18788',
-  CHAT_ALLOWED_ORIGINS: 'http://127.0.0.1:15173',
+  CLAUDE_SERVER_PORT: serverPort,
+  ADMIN_PORT: adminPort,
+  VITE_API_BASE: `http://127.0.0.1:${serverPort}`,
+  CHAT_ALLOWED_ORIGINS: `http://127.0.0.1:${adminPort}`,
   // Ports with no listener, so neither the live proxy nor net's server is reached.
   CLAUDE_PROXY_URL: 'http://127.0.0.1:18787',
   CHAT_BASE_URL: 'http://127.0.0.1:18787',
@@ -164,4 +181,4 @@ writeFileSync(
     .map(([key, value]) => `export ${key}=${quote(value)}`)
     .join('\n')}\n`,
 );
-console.log(`seeded ${root}`);
+console.log(`seeded ${root}; dashboard http://127.0.0.1:${adminPort}/, server :${serverPort}`);
