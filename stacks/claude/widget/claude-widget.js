@@ -135,19 +135,32 @@ function resetsIn(resetsAt, now) {
   return formatDuration(at - now.getTime());
 }
 
-/** "as of" label; the date is added when the reading is not from today. */
-function staleLabel(at, now) {
+/** Clock time on the phone, and the calendar day when `at` is not today (null when it is). */
+function readingTime(at, now) {
   const hours = at.getHours() % 12 || 12;
   const minutes = String(at.getMinutes()).padStart(2, '0');
   const time = `${hours}:${minutes} ${at.getHours() < 12 ? 'AM' : 'PM'}`;
-  const sameDay = at.toDateString() === now.toDateString();
-  return sameDay ? `as of ${time}` : `as of ${MONTHS[at.getMonth()]} ${at.getDate()} ${time}`;
+  const day = at.toDateString() === now.toDateString() ? null : `${MONTHS[at.getMonth()]} ${at.getDate()}`;
+  return { time, day };
+}
+
+/** "as of" label; the date is added when the reading is not from today. */
+function staleLabel(at, now) {
+  const { time, day } = readingTime(at, now);
+  return day ? `as of ${day} ${time}` : `as of ${time}`;
+}
+
+/** The time alone, or the date alone for an older reading: a bare time would look like today's. */
+function shortStaleTime(at, now) {
+  const { time, day } = readingTime(at, now);
+  return day ?? time;
 }
 
 /**
  * Merge this run's fetches with the cache. A fetch that answered replaces its cached half;
  * one that failed (null) falls back to it. `staleSince` is the oldest cached half shown, or
- * null when everything on screen is fresh.
+ * null when everything on screen is fresh. `usageStaleSince` is the same for usage alone, for
+ * the circular widget, which shows no cost.
  */
 function resolveReadings(fresh, cache, now) {
   const at = now.toISOString();
@@ -155,11 +168,12 @@ function resolveReadings(fresh, cache, now) {
     usage: fresh.usage ? { data: fresh.usage, at } : (cache?.usage ?? null),
     trends: fresh.trends ? { data: fresh.trends, at } : (cache?.trends ?? null),
   };
+  const usageStaleSince = !fresh.usage && next.usage ? new Date(next.usage.at) : null;
   const staleTimes = [];
-  if (!fresh.usage && next.usage) staleTimes.push(Date.parse(next.usage.at));
+  if (usageStaleSince) staleTimes.push(usageStaleSince.getTime());
   if (!fresh.trends && next.trends) staleTimes.push(Date.parse(next.trends.at));
   const staleSince = staleTimes.length > 0 ? new Date(Math.min(...staleTimes)) : null;
-  return { next, staleSince };
+  return { next, staleSince, usageStaleSince };
 }
 
 // --- Scriptable side: network, cache, drawing ---
@@ -234,8 +248,11 @@ function barImage(fraction, color, width, height) {
   return ctx.getImage();
 }
 
-/** A ring gauge for the circular Lock Screen widget, traced as line segments. */
-function ringImage(fraction, size) {
+/**
+ * A ring gauge for the circular Lock Screen widget, traced as line segments. With `staleTime`
+ * it also draws pause bars above the percentage and that time below it.
+ */
+function ringImage(fraction, size, staleTime) {
   const ctx = new DrawContext();
   ctx.size = new Size(size, size);
   ctx.opaque = false;
@@ -262,6 +279,20 @@ function ringImage(fraction, size) {
     ctx.addPath(arc(0, filled));
     ctx.setStrokeColor(Color.white());
     ctx.strokePath();
+  }
+  if (staleTime) {
+    // Shapes and text, not color: the Lock Screen draws every widget in one tint.
+    ctx.setFillColor(Color.white());
+    for (const x of [center - 4, center + 1]) {
+      const bar = new Path();
+      bar.addRoundedRect(new Rect(x, center - 19, 3, 9), 1, 1);
+      ctx.addPath(bar);
+      ctx.fillPath();
+    }
+    ctx.setFont(Font.semiboldSystemFont(8));
+    ctx.setTextColor(Color.white());
+    ctx.setTextAlignedCenter();
+    ctx.drawTextInRect(staleTime, new Rect(0, center + 8, size, 11));
   }
   return ctx.getImage();
 }
@@ -368,21 +399,23 @@ function buildMedium(widget, readings, staleSince, now) {
   addFooter(widget, staleSince, now);
 }
 
-function buildAccessory(widget, family, readings, staleSince) {
+function buildAccessory(widget, family, readings, stale, now) {
   const top = headline(usageWindows(readings));
   const sums = costSums(readings);
   const today = sums ? formatUsd(sums.today.cost) : '–';
-  const mark = staleSince ? ' ⏸' : '';
   if (family === 'accessoryInline') {
     const pct = top ? `${SHORT_LABELS[top.kind] ?? top.kind} ${formatPercent(top.utilization)}` : 'Claude';
-    widget.addText(`${pct} · ${today}${mark}`);
+    // iOS cuts a long inline text at the end, so the time goes before the cost.
+    const age = stale.staleSince ? ` as of ${shortStaleTime(stale.staleSince, now)}` : '';
+    widget.addText(`${pct}${age} · ${today}`);
     return;
   }
   if (family === 'accessoryCircular') {
     widget.addAccessoryWidgetBackground = true;
+    const staleTime = stale.usageStaleSince ? shortStaleTime(stale.usageStaleSince, now) : null;
     const stack = widget.addStack();
     stack.size = new Size(64, 64);
-    stack.backgroundImage = ringImage(top?.utilization ?? 0, 64);
+    stack.backgroundImage = ringImage(top?.utilization ?? 0, 64, staleTime);
     stack.centerAlignContent();
     const pct = stack.addText(top ? formatPercent(top.utilization) : '–');
     pct.font = Font.boldSystemFont(14);
@@ -390,12 +423,21 @@ function buildAccessory(widget, family, readings, staleSince) {
     return;
   }
   // accessoryRectangular fits three lines: the 5-hour and weekly windows, then today's cost.
-  for (const w of usageWindows(readings).filter((x) => x.kind === '5h' || x.kind === 'week')) {
-    const line = widget.addText(`${SHORT_LABELS[w.kind] ?? w.kind} ${formatPercent(w.utilization)}`);
+  // A saved reading puts both windows on one line, which frees the third for its time.
+  const windows = usageWindows(readings)
+    .filter((x) => x.kind === '5h' || x.kind === 'week')
+    .map((w) => `${SHORT_LABELS[w.kind] ?? w.kind} ${formatPercent(w.utilization)}`);
+  const usageLines = stale.staleSince && windows.length > 0 ? [windows.join(' · ')] : windows;
+  for (const text of usageLines) {
+    const line = widget.addText(text);
     line.font = Font.semiboldSystemFont(12);
   }
-  const cost = widget.addText(`Today ${today}${mark}`);
+  const cost = widget.addText(`Today ${today}`);
   cost.font = Font.systemFont(12);
+  if (stale.staleSince) {
+    const age = widget.addText(staleLabel(stale.staleSince, now));
+    age.font = Font.systemFont(12);
+  }
 }
 
 async function main() {
@@ -405,19 +447,19 @@ async function main() {
     fetchJson(`${base}/api/usage`),
     fetchJson(`${base}/api/trends?days=${WEEK_DAYS}`),
   ]);
-  const { next, staleSince } = resolveReadings({ usage, trends }, readCache(), now);
+  const { next, ...stale } = resolveReadings({ usage, trends }, readCache(), now);
   if (usage || trends) writeCache(next);
 
   const family = config.widgetFamily ?? 'medium';
   const widget = new ListWidget();
   widget.refreshAfterDate = new Date(now.getTime() + REFRESH_MINUTES * 60000);
   if (family.startsWith('accessory')) {
-    buildAccessory(widget, family, next, staleSince);
+    buildAccessory(widget, family, next, stale, now);
   } else {
     widget.backgroundColor = colors().background;
     widget.setPadding(12, 14, 10, 14);
-    if (family === 'small') buildSmall(widget, next, staleSince, now);
-    else buildMedium(widget, next, staleSince, now);
+    if (family === 'small') buildSmall(widget, next, stale.staleSince, now);
+    else buildMedium(widget, next, stale.staleSince, now);
   }
 
   if (config.runsInWidget) Script.setWidget(widget);
@@ -439,6 +481,7 @@ if (globalThis.claudeWidgetExports) {
     formatDuration,
     resetsIn,
     staleLabel,
+    shortStaleTime,
     resolveReadings,
   });
 } else {

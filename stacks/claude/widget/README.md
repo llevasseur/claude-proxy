@@ -59,9 +59,31 @@ Notch and the dashboard. "7 days" is today plus the six days before it.
 ## When the server does not answer
 
 Each successful read is saved to `claude-widget-cache.json` in Scriptable's documents folder.
-If a request fails, the widget draws the saved reading and replaces the "updated" footer with
-an orange `as of <time>` label. On the inline Lock Screen widget, ⏸ marks a saved reading. Only
-a widget that has never had a successful read shows "No reading yet".
+If a request fails, the widget draws the saved reading and says when it was read:
+
+| Size | Sign of a saved reading |
+|---|---|
+| Small, medium | an orange `as of <time>` label replaces the "updated" footer |
+| Lock Screen circular | pause bars above the percentage and the time below it |
+| Lock Screen rectangular | `as of <time>` on the last line; 5h and weekly share the first |
+| Lock Screen inline | `as of <time>` right after the percentage, before the cost |
+
+A reading from another day shows its date. The circular and inline widgets then show only the
+date, for example `Dec 11`, because there is no room for both. If iOS cuts the inline text short,
+the end of the cost goes first.
+
+The circular widget shows only usage, so it is marked only when the usage request failed. The
+other sizes are marked when either request failed, with the older time if both did.
+
+With no saved reading, small and medium show "No reading yet". The Lock Screen sizes show a dash
+in place of the number, and no time.
+
+To check this on your phone:
+
+1. Add the Lock Screen widgets and wait until they show numbers.
+2. Turn Tailscale off on the phone.
+3. When iOS next refreshes them, usually within an hour, each one should show the time of its
+   last reading.
 
 ## Limits
 
@@ -77,5 +99,7 @@ a widget that has never had a successful read shows "No reading yet".
 ## Testing
 
 `pnpm --filter @agent-proxy/claude-widget test` runs the pure parts (day keys, cost sums, cache
-fallback and formatting) under Node against Notch's fixtures. Drawing needs Scriptable, so check
-it on the phone.
+fallback and formatting) under Node against Notch's fixtures. It also runs the whole script for
+all five sizes, online and offline, against the stand-ins for Scriptable's objects in
+[`scriptable-fakes.mjs`](scriptable-fakes.mjs). Those record what is drawn, not how iOS lays it
+out, so check the look on the phone.

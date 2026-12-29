@@ -67,6 +67,8 @@ test('stale label shows the time, and the date when it is not today', () => {
   const now = new Date(2026, 11, 12, 18, 0);
   assert.equal(w.staleLabel(new Date(2026, 11, 12, 15, 42), now), 'as of 3:42 PM');
   assert.equal(w.staleLabel(new Date(2026, 11, 11, 0, 5), now), 'as of Dec 11 12:05 AM');
+  assert.equal(w.shortStaleTime(new Date(2026, 11, 12, 15, 42), now), '3:42 PM');
+  assert.equal(w.shortStaleTime(new Date(2026, 11, 11, 15, 42), now), 'Dec 11');
 });
 
 test('a failed fetch falls back to the cache and reports how stale it is', () => {
@@ -82,10 +84,12 @@ test('a failed fetch falls back to the cache and reports how stale it is', () =>
 
   const offline = w.resolveReadings({ usage: null, trends: null }, cache, now);
   assert.equal(offline.staleSince.toISOString(), '2026-12-12T16:00:00.000Z');
+  assert.equal(offline.usageStaleSince.toISOString(), '2026-12-12T17:00:00.000Z');
   assert.equal(offline.next.trends, cache.trends);
 
   const half = w.resolveReadings({ usage, trends: null }, cache, now);
   assert.equal(half.staleSince.toISOString(), '2026-12-12T16:00:00.000Z');
+  assert.equal(half.usageStaleSince, null);
   assert.equal(half.next.usage.at, now.toISOString());
 
   const empty = w.resolveReadings({ usage: null, trends: null }, null, now);

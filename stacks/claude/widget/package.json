@@ -8,6 +8,6 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --test claude-widget.test.mjs"
+    "test": "node --test"
   }
 }
