@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { drawWidget, texts } from './scriptable-fakes.mjs';
 
+// The widget prints phone-local times. A fixed zone keeps the expected text the same on every machine.
+process.env.TZ = 'America/New_York';
+
 // Runs the whole script, network to `Script.setWidget`, once per size and state.
 const source = readFileSync(join(import.meta.dirname, 'claude-widget.js'), 'utf8');
 const fixtures = join(import.meta.dirname, '..', 'notch', 'Fixtures');
