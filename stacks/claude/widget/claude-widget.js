@@ -150,7 +150,7 @@ function staleLabel(at, now) {
   return day ? `as of ${day} ${time}` : `as of ${time}`;
 }
 
-/** The time alone, or the date alone for an older reading: a bare time would look like today's. */
+/** The time alone, or the date alone for an older reading. */
 function shortStaleTime(at, now) {
   const { time, day } = readingTime(at, now);
   return day ?? time;
@@ -423,7 +423,7 @@ function buildAccessory(widget, family, readings, stale, now) {
     return;
   }
   // accessoryRectangular fits three lines: the 5-hour and weekly windows, then today's cost.
-  // A saved reading puts both windows on one line, which frees the third for its time.
+  // A saved reading puts both windows on one line and its time on the third.
   const windows = usageWindows(readings)
     .filter((x) => x.kind === '5h' || x.kind === 'week')
     .map((w) => `${SHORT_LABELS[w.kind] ?? w.kind} ${formatPercent(w.utilization)}`);
