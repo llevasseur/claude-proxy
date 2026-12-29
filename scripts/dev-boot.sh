@@ -16,8 +16,7 @@ cd "${REPO_ROOT}"
 # ADR 0050's resolution order, so the probe below aims at the port the server will take.
 SERVER_PORT="${CLAUDE_SERVER_PORT:-${PORT:-8788}}"
 export ADMIN_PORT="${ADMIN_PORT:-5173}"
-# Without this the dashboard reads :8788, which is another checkout's server whenever this
-# one was started on a different port.
+# Unset, the dashboard reads :8788 whatever port this server took.
 export VITE_API_BASE="${VITE_API_BASE:-http://127.0.0.1:${SERVER_PORT}}"
 SERVER_HEALTH="http://127.0.0.1:${SERVER_PORT}/api/health"
 ADMIN_URL="http://127.0.0.1:${ADMIN_PORT}/"

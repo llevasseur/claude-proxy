@@ -87,9 +87,8 @@ function writeRequest({ at, model, threadId, sessionId, prompt, turn }) {
   );
 }
 
-// Twelve sessions, oldest first: ten on the three days before today, which fill the first
-// suggestion window, and two today. The first two share an error, which makes the
-// suggestion rules fire.
+// Oldest first: ten sessions before today fill the first suggestion window, and the error
+// the first two share makes the suggestion rules fire.
 for (let n = 1; n <= 12; n++) {
   // Seconds rather than hours before now, so a run just after midnight still lands on today.
   const started = n > 10 ? now - (13 - n) * 10_000 : now - (3 - Math.floor((n - 1) / 4)) * DAY + n * 1000;
@@ -143,7 +142,7 @@ const env = {
   ADMIN_PORT: '15173',
   VITE_API_BASE: 'http://127.0.0.1:18788',
   CHAT_ALLOWED_ORIGINS: 'http://127.0.0.1:15173',
-  // Nothing listens on these two, so neither the live proxy nor net's server is reached.
+  // Ports with no listener, so neither the live proxy nor net's server is reached.
   CLAUDE_PROXY_URL: 'http://127.0.0.1:18787',
   CHAT_BASE_URL: 'http://127.0.0.1:18787',
   VITE_NET_SERVER_URL: 'http://127.0.0.1:18531',
