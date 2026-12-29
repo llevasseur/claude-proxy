@@ -71,7 +71,8 @@ class DrawContext {
     Object.seal(this);
   }
   addPath(path) {
-    this.#path.push(...path.outlines);
+    // Scriptable fills and strokes only the path added last.
+    this.#path = path.outlines;
   }
   setFillColor(color) {
     this.#fill = color;
@@ -250,7 +251,8 @@ export async function drawWidget(source, { family, now, responses = {}, cache = 
     args: { widgetParameter: null },
     config: { widgetFamily: family, runsInWidget: true },
   });
-  await vm.runInContext(`(async () => {\n${source}\n})()`, context);
+  // Strict mode is what makes a write to an unknown property of a sealed object throw.
+  await vm.runInContext(`(async () => {\n'use strict';\n${source}\n})()`, context);
   if (shown.length !== 1 || completed !== 1) {
     throw new Error(`expected one widget and one Script.complete(), got ${shown.length} and ${completed}`);
   }
