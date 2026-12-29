@@ -2,7 +2,6 @@ import NotchCore
 import SwiftUI
 import WidgetKit
 
-/// Picks the layout for the size iOS asks for.
 struct WidgetView: View {
     @Environment(\.widgetFamily) private var family
     let text: ReadingText

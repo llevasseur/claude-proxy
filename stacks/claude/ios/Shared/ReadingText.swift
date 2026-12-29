@@ -45,7 +45,6 @@ struct ReadingText {
         return "updated \(parts(now).time)"
     }
 
-    /// Why there are no gauges to draw.
     var noGauges: String {
         guard let usage = readings.usage else { return "No reading yet" }
         return usage.value.unavailable ?? "No usage windows"
@@ -74,9 +73,8 @@ struct ReadingText {
 
     private var todayCost: String { readings.cost(.today).map { Format.usd($0.cost.total) } ?? "–" }
 
-    /// One line, longest wording first; the view uses the first that fits. iOS puts the date in
-    /// front and cuts what is too long, so without the shorter ones a saved reading's time was
-    /// cut to `11:40 A…`. The cost is dropped first and the time never is.
+    /// Longest wording first; the view uses the first that fits beside the date iOS adds. The cost
+    /// is dropped first and the time never is.
     var inline: [String] {
         guard let window = UsageMath.headline(readings.windows) else {
             let age = readings.staleSince.map { " as of \(shortStaleTime($0))" } ?? ""

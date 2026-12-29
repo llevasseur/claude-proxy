@@ -1,6 +1,5 @@
 import Foundation
 
-/// Tidies what a person types into the address field.
 enum ServerAddress {
     /// The address as a base URL with trailing slashes dropped, or nil when it is not a
     /// complete `http://` or `https://` address.
