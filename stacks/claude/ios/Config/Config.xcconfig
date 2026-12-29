@@ -1,0 +1,7 @@
+// Names every target shares. Your own values go in Local.xcconfig, which git ignores.
+
+// The app's unique ID. The widget's ID and the shared storage's ID are built from it.
+APP_BUNDLE_ID = dev.claude-proxy.usage-widget
+APP_GROUP_ID = group.$(APP_BUNDLE_ID)
+
+#include? "Local.xcconfig"
