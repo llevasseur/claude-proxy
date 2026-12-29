@@ -13,7 +13,7 @@ An [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-cata
 
 Folders: `adrs/` (decisions), `specs/` (design specs), `features/` (one per capability),
 `roadmap/` (delivery ladders), `wayfinder/` (a campaign's map, tickets, research, and
-decisions), `history/` (commit maps from absorbed repositories — data files rather than
+decisions), `verify/` (how to drive and prove each main feature), `history/` (commit maps from absorbed repositories — data files rather than
 concepts, so okq does not index them).
 
 ## One bundle, three stacks
@@ -36,6 +36,7 @@ through [adrs/legacy-map.md](adrs/legacy-map.md).
 - [features/](features/)
 - [roadmap/](roadmap/)
 - [specs/](specs/)
+- [verify/](verify/)
 - [wayfinder/](wayfinder/)
 
 ### Concepts

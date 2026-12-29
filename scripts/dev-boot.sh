@@ -14,9 +14,10 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "${REPO_ROOT}"
 
 # ADR 0050's resolution order, so the probe below aims at the port the server will take.
-# `strictPort` pins Vite, so reading an override for it would misreport.
 SERVER_PORT="${CLAUDE_SERVER_PORT:-${PORT:-8788}}"
-ADMIN_PORT=5173
+export ADMIN_PORT="${ADMIN_PORT:-5173}"
+# Unset, the dashboard reads :8788 whatever port this server took.
+export VITE_API_BASE="${VITE_API_BASE:-http://127.0.0.1:${SERVER_PORT}}"
 SERVER_HEALTH="http://127.0.0.1:${SERVER_PORT}/api/health"
 ADMIN_URL="http://127.0.0.1:${ADMIN_PORT}/"
 
@@ -57,7 +58,8 @@ PIDS+=("$!")
 wait_for "${SERVER_HEALTH}" "server"
 
 echo "[dev-boot] starting admin on :${ADMIN_PORT}"
-pnpm --filter @agent-proxy/claude-admin dev &
+# Vite's default `localhost` can bind ::1 alone, which the 127.0.0.1 health URL never reaches.
+pnpm --filter @agent-proxy/claude-admin dev --host 127.0.0.1 &
 PIDS+=("$!")
 wait_for "${ADMIN_URL}" "admin"
 

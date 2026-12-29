@@ -116,6 +116,13 @@ lint, git or bootstrap configuration.
 - Set a long timeout for installs, full test runs and `verify`. Run servers and watchers in the
   background with a log file.
 
+## Verifying a change in the app
+
+- **Before verifying a change to claude's dashboard, read
+  [docs/verify/features/README.md](docs/verify/features/README.md) and the matching file.** It
+  starts the app on made-up data beside a running one. Update that file in the same PR when the
+  feature changes.
+
 ## Known failures
 
 - **`ERR_MODULE_NOT_FOUND`, or missing env files, in a worktree:** it was never
