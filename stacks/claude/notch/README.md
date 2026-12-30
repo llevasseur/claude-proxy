@@ -48,11 +48,14 @@ changes the app do it.
 
 - It skips other branches, worktrees, and a Mac without `~/Applications/Claude Notch.app`, so
   `pnpm notch:uninstall` is not undone by the next pull.
-- It runs one install at a time. Pulls that arrive during an install share one more after it. A
-  `pnpm notch:install` you run by hand does not take that lock.
+- Only one install runs at a time, including one you start by hand. Pulls that arrive during an
+  install share one more after it, which is dropped if `main` is no longer checked out by then.
+- The install does not see variables exported in the shell that pulled, such as `LOG_DIR`.
+- pnpm may run `pnpm install` in the main checkout first when the pull also changed dependencies.
 - It is a `post-merge` hook in `.git/hooks`, so a local `git merge` into `main` sets it off too. A
   pull that has to rebase local commits does not, because git runs no `post-merge` hook then.
 - Turning it on changes nothing if a `post-merge` hook already exists or `core.hooksPath` is set.
+  Neither command touches the hook once you have edited it.
 - The hook keeps the PATH of the shell that turned it on, so it works from a shell with a bare one.
   Turn it on again after moving `node` or `pnpm`.
 - macOS may ask whether the app that ran the pull can control Claude Notch. Until you allow it, the

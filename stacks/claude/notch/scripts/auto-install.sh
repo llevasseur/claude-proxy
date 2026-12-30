@@ -17,16 +17,16 @@ die() {
   exit 1
 }
 
-# Whole file is ours: nothing added before our first line or after our last one.
+# The last line carries a checksum of the rest, so a line added anywhere makes the hook not ours.
 is_ours() {
   [ -f "$1" ] && [ ! -L "$1" ] &&
-    [ "$(sed -n 2p "$1")" = "$begin" ] && [ "$(tail -n 1 "$1")" = "$end" ]
+    [ "$(tail -n 1 "$1")" = "$end $(sed '$d' "$1" | cksum)" ]
 }
 
 # A stub, so pulls update the logic in place. It skips linked worktrees itself, since hooks are
 # shared and a worktree's branch may carry another copy of this script. It keeps the enabling
 # shell's PATH: the pulling shell's may be bare, and install.sh saves PATH for the services.
-write_stub() {
+stub_body() {
   cat <<EOF
 #!/bin/bash
 $begin
@@ -34,11 +34,15 @@ PATH=$(printf '%q' "$PATH"):\$PATH:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bi
 export PATH
 if [ "\$(git rev-parse --absolute-git-dir)" = "\$(git rev-parse --path-format=absolute --git-common-dir)" ] &&
   [ -f $notch_rel/scripts/auto-install.sh ]; then
-  /bin/bash $notch_rel/scripts/auto-install.sh hook "\$@"
+  /bin/bash $notch_rel/scripts/auto-install.sh hook
 fi
 exit 0
-$end
 EOF
+}
+
+write_stub() {
+  stub_body
+  echo "$end $(stub_body | cksum)"
 }
 
 turn_on() {
@@ -81,14 +85,13 @@ turn_off() {
   echo "off: removed $hook"
 }
 
+on_main() {
+  [ "$(git symbolic-ref --short -q HEAD || true)" = main ]
+}
+
 # Runs inside `git pull`, at the checkout's root.
 on_merge() {
-  # git exports GIT_DIR and friends to hooks, which would mislead the git calls in install.sh.
-  # shellcheck disable=SC2046
-  unset $(git rev-parse --local-env-vars)
-
-  [ "${1:-0}" != 1 ] || return 0 # a squash merge moves no commit
-  [ "$(git symbolic-ref --short -q HEAD || true)" = main ] || return 0
+  on_main || return 0
   # A pull must not install an absent or uninstalled app.
   [ -d "$HOME/Applications/Claude Notch.app" ] || return 0
   local changed=0
@@ -99,13 +102,14 @@ on_merge() {
   mkdir -p "$(dirname "$log")" "$state"
   touch "$(git rev-parse --absolute-git-dir)/notch-auto-install.pending"
 
-  # Detached so it neither holds up the pull nor dies with the shell. lockf waits for a running
-  # install.
+  # In its own process group, so it neither holds up the pull nor dies with the shell. lockf waits
+  # for a running install. The environment starts empty because `open` hands it to the app, which
+  # hands it to the proxies: a LOG_DIR exported in the pulling shell would move their logs.
   set -m
-  (
-    trap '' HUP
-    exec lockf -k "$state/auto-install.lock" /bin/bash "$notch_rel/scripts/auto-install.sh" run
-  ) >> "$log" 2>&1 < /dev/null &
+  lockf -k "$state/auto-install.lock" /usr/bin/env -i \
+    HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" SHELL="${SHELL:-/bin/zsh}" \
+    LANG="${LANG:-en_US.UTF-8}" TMPDIR="$(getconf DARWIN_USER_TEMP_DIR)" PATH="$PATH" \
+    /bin/bash "$notch_rel/scripts/auto-install.sh" run >> "$log" 2>&1 < /dev/null &
   echo "Claude Notch changed. Reinstalling it in the background, log: $log" >&2
 }
 
@@ -113,6 +117,10 @@ run_install() {
   # Of the pulls queued during an install, the first installs the latest checkout and the rest
   # find the marker gone.
   rm "$(git rev-parse --absolute-git-dir)/notch-auto-install.pending" 2> /dev/null || return 0
+  if ! on_main; then
+    echo "--- $(date '+%Y-%m-%d %H:%M:%S') skipped: main was no longer checked out. Retry with: pnpm notch:install"
+    return 0
+  fi
   echo "--- $(date '+%Y-%m-%d %H:%M:%S') installing $(git rev-parse --short HEAD)"
   local code=0
   pnpm notch:install || code=$?
@@ -126,7 +134,7 @@ run_install() {
 case "${1:-}" in
   on) turn_on ;;
   off) turn_off ;;
-  hook) shift && on_merge "$@" ;;
+  hook) on_merge ;;
   run) run_install ;;
   *) die "usage: auto-install.sh on|off" ;;
 esac
