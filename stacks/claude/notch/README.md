@@ -4,7 +4,7 @@ A macOS menu-bar-less utility that lives at the notch. Hover it to see the 5-hou
 usage gauges and today's cost, on one tab for Claude and one for GPT. Collapsed, it shows
 whichever window is closest to trouble, marked C or G. It starts at login and keeps claude's and
 codex's proxy and server running. It reads claude's `/api/usage`, `/api/usage/stream` and
-`/api/trends`, and codex's `/api/usage`, `/api/usage/stream` and `/api/digests`. The same numbers on an iPhone widget: [`../widget`](../widget/README.md). Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
+`/api/trends`, and codex's `/api/usage`, `/api/usage/stream` and `/api/digests`. The same numbers on iPhone widgets, one per provider: [`../widget`](../widget/README.md). Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
 and ADRs [0080](../../../docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md) and
 [0081](../../../docs/adrs/0081-notch-shows-gpt-from-passively-captured-limits.md).
 
