@@ -151,6 +151,14 @@ describe('buildUsage — the 5-hour window Anthropic stopped reporting', () => {
     await write({ fetchedAt: minsFromNow(-60), payload: dropped });
     expect(await kinds()).toEqual(['5h:headers']);
   });
+
+  it('keeps believing them when a later request carries none', async () => {
+    await capture(3, headers5h);
+    await capture(2);
+    await write({ fetchedAt: minsFromNow(-60), payload: dropped });
+    expect(await kinds()).toEqual(['5h:learned']);
+    expect(await kinds({ '5h': 10_000 })).toEqual(['5h:estimated']);
+  });
 });
 
 describe('buildUsage — live source wired through', () => {

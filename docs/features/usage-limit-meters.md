@@ -30,8 +30,9 @@ because either would show a limit that does not exist.
 
 - **It stays out when that poll goes stale.** An old percentage is wrong, but an absent limit is
   still absent, so the meter does not come back while the proxy is down.
-- **The newest evidence wins.** 5-hour headers on a request captured after that poll bring the meter
-  back, and so does the next poll that reports the window. Headers captured before it are ignored.
+- **The newest evidence wins.** 5-hour headers on any request captured after that poll bring the
+  meter back, and so does the next poll that reports the window. Headers captured before the poll are
+  ignored. A later request without rate-limit headers does not hide the meter again.
 - **Unreadable is not absent.** A window that is reported, even at 0%, still shows. An entry with no
   usable `percent`, an unknown kind in the `session` group, or a non-null top-level `five_hour`
   leaves the estimate in place. So does a payload without the weekly window, or no poll at all.

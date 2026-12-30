@@ -296,7 +296,7 @@ function liveEntries(payload: JsonValue) {
 export function liveUsageLacksFiveHour<Candidate>(raw: Candidate): boolean {
   if (parseLiveUsage(raw).week === undefined) return false;
   const payload = jsonValueOf(raw);
-  if (jsonObject(jsonObject(payload)?.five_hour) !== null) return false;
+  if ((jsonObject(payload)?.five_hour ?? null) !== null) return false;
   return !liveEntries(payload).some((e) => {
     const entry = jsonObject(e);
     return LIVE_KINDS.get(textAt(entry, 'kind')) === '5h' || textAt(entry, 'group') === 'session';
@@ -597,6 +597,12 @@ function rateLimitHeaders(s: UsageRecord): JsonObject | null {
   return jsonObject(jsonValueOf(s.rateLimit));
 }
 
+/** Whether a request's response headers put a figure on the 5-hour window. */
+function reportsFiveHour(s: UsageRecord, now: Date): boolean {
+  const fields = groupHeaders(rateLimitHeaders(s) ?? {}, now).get('5h');
+  return fields !== undefined && headerUtilization(fields) !== null;
+}
+
 const isFable = (model: string): boolean => model.toLowerCase().includes('fable');
 
 /**
@@ -716,10 +722,13 @@ export function buildUsageLimits(
   // request's are current.
   const headerGroups = newest ? groupHeaders(rateLimitHeaders(newest) ?? {}, now) : new Map();
 
-  // Whichever of the poll and the newest request came last speaks for the account now.
+  // Any request since the poll can bring the window back, not just the newest: some
+  // responses carry no rate-limit headers, and those say nothing either way.
   const absentMs = Date.parse(opts.fiveHourAbsentAt ?? '');
-  const fiveHourAbsent = !Number.isNaN(absentMs);
-  if (fiveHourAbsent && newest && new Date(newest.timestamp).getTime() <= absentMs) headerGroups.delete('5h');
+  const fiveHourAbsent =
+    !Number.isNaN(absentMs) &&
+    !valid.some((s) => new Date(s.timestamp).getTime() > absentMs && reportsFiveHour(s, now));
+  if (fiveHourAbsent) headerGroups.delete('5h');
 
   const windows: UsageWindowMeter[] = [];
   let fromHeaders = 0;

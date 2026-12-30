@@ -104,7 +104,9 @@ describe('liveUsageLacksFiveHour', () => {
     ]) {
       expect(liveUsageLacksFiveHour({ limits: [entry, weekly] })).toBe(false);
     }
-    expect(liveUsageLacksFiveHour({ five_hour: { utilization: 0 }, limits: [weekly] })).toBe(false);
+    for (const five_hour of [{ utilization: 0 }, 12, 0, '12%', []]) {
+      expect(liveUsageLacksFiveHour({ five_hour, limits: [weekly] })).toBe(false);
+    }
   });
 
   it('does not when nothing vouches for the payload', () => {
@@ -139,6 +141,16 @@ describe('buildUsageLimits — live source', () => {
     });
     expect(only(s, 'week').source).toBe('live');
     expect(only(s, '5h').source).toBe('estimated');
+  });
+});
+
+describe('buildUsageLimits — nothing to show', () => {
+  it('suggests only the weekly setting to an account with no 5-hour limit', () => {
+    const logs = [sidecar(agoMin(30), 100)];
+    const text = (fiveHourAbsentAt: string | null) =>
+      buildUsageLimits(logs, { now: NOW, fiveHourAbsentAt }).unavailable;
+    expect(text(agoMin(10))).toMatch(/Set USAGE_LIMIT_WEEK to/);
+    expect(text(null)).toMatch(/Set USAGE_LIMIT_5H \/ USAGE_LIMIT_WEEK to/);
   });
 });
 
