@@ -36,12 +36,13 @@ that work.
   `/api/usage/stream` and `/api/trends`. codex's own `/api/trends` keeps its shape for its
   dashboard.
 - **GPT limits are captured, not polled.** Claude's proxy polls because Anthropic sends no limits
-  on subscription replies. OpenAI does send them, so there is nothing to poll for. The proxy keeps the numbers from headers on requests
-  that were happening anyway. It makes no request of its own. A refused request counts when it
-  carries the headers, because a 429 may be the only response that says a limit has run out.
-- **A window that has reset since the reading shows 100% left.** Any request through the proxy
-  since then would have brought a newer reading. The gauge says "unused since reset" where the
-  reset time would be, because the next window has not opened.
+  on subscription replies. OpenAI does send them, so there is nothing to poll for. The proxy
+  keeps the numbers from headers on requests that were happening anyway, and makes no request of
+  its own. A refused request counts when it carries the headers, because a 429 may be the only
+  response that says a limit has run out.
+- **A window that has reset since the reading shows 100% left.** A request finished through the
+  proxy since then would have brought a newer reading. The gauge says "has reset" where the reset
+  time would be, because the next one is not known.
 - **The app supervises codex's proxy and server** with the same adopt, start and restart rules.
   Each stack hands over its ports separately, so opening claude's zellij session does not stop
   the proxy Codex is using.
@@ -52,6 +53,6 @@ that work.
   request.
 - GPT use that bypasses the proxy, such as the ChatGPT app, is invisible until a proxied request
   reports the new percentages. A window showing 100% left after a reset can be wrong for the same
-  reason.
+  reason, or after a request cancelled midway, which leaves no record.
 - GPT cost uses the published Standard rates. Fast-tier requests and cache writes cost more, and
   a sidecar records neither, so the figure reads low when either is used.

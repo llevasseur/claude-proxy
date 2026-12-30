@@ -88,7 +88,7 @@ enum MeterText {
             return Foot(text: "resets \(resetClock(iso: resetsAt, now: now))", help: nil, isCaveat: false)
         }
         if w.source == "reset" {
-            return Foot(text: "unused since reset", help: w.pace.blurb, isCaveat: false)
+            return Foot(text: "has reset", help: w.pace.blurb, isCaveat: false)
         }
         if w.coverage < 0.95 {
             return Foot(

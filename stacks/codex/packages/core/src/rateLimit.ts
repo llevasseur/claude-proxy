@@ -157,14 +157,14 @@ function refilledMeter(kind: string, label: string): UsageWindowMeter {
       elapsed: 0,
       projected: null,
       exhaustsInMs: null,
-      blurb: `The ${label} has reset, and no Codex request has come through since.`,
+      blurb: `The ${label} has reset, and no Codex request has finished since.`,
     }),
   });
 }
 
 /**
  * Meters for the newest reading. A window whose reset has passed counts as full: no request has
- * come through since, or there would be a newer reading. Without a reset instant, a window counts
+ * finished since, or there would be a newer reading. Without a reset instant, a window counts
  * as reset once the reading is older than the window is long.
  */
 export function buildUsageMeters(
