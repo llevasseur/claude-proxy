@@ -57,8 +57,12 @@ brings them up: claude's pair and codex's.
 "Manage services" in the gear menu turns spawning off and stops what the app started.
 
 "Claude proxy" and "GPT proxy" below it switch one proxy off. The choice is remembered and the
-server stays up, so the panel keeps its last reading. Clients pointed at a stopped proxy get
-connection errors. An adopted proxy cannot be switched off here.
+server stays up. Clients pointed at a stopped proxy get connection errors. An adopted proxy
+cannot be switched off here.
+
+With the GPT proxy off, the panel keeps the last GPT reading and shows its age. With the Claude
+proxy off, nothing polls Anthropic. After five minutes Claude's server drops the last percentages,
+and the gauges show estimates from captured requests instead.
 
 ## Keeping the panel open
 
