@@ -5,6 +5,7 @@ import {
   estimateUsageCost,
   getTodayWindow,
   normalizeResponsesUsage,
+  PRICING_CATALOGUE_VERSION,
   parseSanitizedAuditSidecar,
   SidecarValidationError,
   UsageValidationError,
@@ -30,6 +31,7 @@ function sidecar(timestamp: string, costAvailable = true): SanitizedAuditSidecar
     usage: baseUsage,
     cost: costAvailable ? { currency: 'USD', amountUsd: '2.250000', catalogueVersion: 'test' } : null,
     costUnavailableReason: costAvailable ? null : { code: 'unknown-model', model: 'future-model' },
+    rateLimit: null,
   };
 }
 
@@ -66,21 +68,34 @@ describe('Responses usage normalization', () => {
 describe('decimal-safe pricing', () => {
   it('prices known-model input and output exactly', () => {
     expect(estimateUsageCost('gpt-5', baseUsage)).toEqual({
-      cost: { currency: 'USD', amountUsd: '2.250000', catalogueVersion: '2026-08-22' },
+      cost: { currency: 'USD', amountUsd: '2.250000', catalogueVersion: PRICING_CATALOGUE_VERSION },
       unavailableReason: null,
     });
   });
 
   it.each([
-    ['gpt-5.6-luna', '0.320000'],
-    ['gpt-5.6-terra', '3.200000'],
-    ['gpt-5.6-sol', '6.000000'],
+    ['gpt-5.6-luna', '0.580000'],
+    ['gpt-5.6-terra', '5.800000'],
+    ['gpt-5.6-sol', '14.500000'],
+    ['gpt-6.2-sol', '5.500000'],
     ['gpt-5.3-codex', '3.150000'],
   ])('prices %s at its catalogue rates', (model, expected) => {
     expect(estimateUsageCost(model, baseUsage)).toEqual({
-      cost: { currency: 'USD', amountUsd: expected, catalogueVersion: '2026-08-22' },
+      cost: { currency: 'USD', amountUsd: expected, catalogueVersion: PRICING_CATALOGUE_VERSION },
       unavailableReason: null,
     });
+  });
+
+  it('charges long-context rates for the whole request above the threshold', () => {
+    const usage = (inputTokens: number) => ({
+      inputTokens,
+      cachedInputTokens: 0,
+      outputTokens: 100_000,
+      reasoningOutputTokens: 0,
+      totalTokens: inputTokens + 100_000,
+    });
+    expect(estimateUsageCost('gpt-6-sol', usage(272_000)).cost?.amountUsd).toBe('1.544000');
+    expect(estimateUsageCost('gpt-6-sol', usage(272_001)).cost?.amountUsd).toBe('2.588004');
   });
 
   it('prices cached input and reasoning output without double counting headline totals', () => {
@@ -93,7 +108,7 @@ describe('decimal-safe pricing', () => {
         totalTokens: 1_100_000,
       }),
     ).toEqual({
-      cost: { currency: 'USD', amountUsd: '1.687500', catalogueVersion: '2026-08-22' },
+      cost: { currency: 'USD', amountUsd: '1.687500', catalogueVersion: PRICING_CATALOGUE_VERSION },
       unavailableReason: null,
     });
   });
@@ -124,6 +139,8 @@ describe('decimal-safe pricing', () => {
 });
 
 describe('strict sidecar validation', () => {
+  const windowInput = () => ({ percentUsed: 42.5, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_500_000 });
+
   it('accepts the versioned sanitized contract', () => {
     expect(parseSanitizedAuditSidecar(sidecar('2026-08-19T12:00:00.000Z'))).toEqual(
       sidecar('2026-08-19T12:00:00.000Z'),
@@ -132,6 +149,41 @@ describe('strict sidecar validation', () => {
 
   it('rejects fields outside the privacy boundary', () => {
     expect(() => parseSanitizedAuditSidecar({ ...sidecar('2026-08-19T12:00:00.000Z'), prompt: 'secret' })).toThrow(
+      SidecarValidationError,
+    );
+  });
+
+  it('accepts a derived rate-limit observation and normalizes an absent one to null', () => {
+    const observation = {
+      planType: null,
+      primary: { percentUsed: 42.5, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_500_000 },
+      secondary: { percentUsed: 10, limitWindowSeconds: 604_800, resetAtEpochSeconds: 1_788_000_000 },
+    };
+    const withObservation = parseSanitizedAuditSidecar({
+      ...sidecar('2026-08-19T12:00:00.000Z'),
+      rateLimit: observation,
+    });
+    expect(withObservation.rateLimit).toEqual(observation);
+    const { rateLimit: _absent, ...older } = sidecar('2026-08-19T12:00:00.000Z');
+    expect(parseSanitizedAuditSidecar(older).rateLimit).toBeNull();
+  });
+
+  it.each([
+    ['an unknown field beside the observation', { planType: 'pro', extra: 1, primary: windowInput(), secondary: null }],
+    [
+      'a raw-header-style string where numbers belong',
+      { planType: 'pro', primary: { ...windowInput(), percentUsed: '42.5' }, secondary: null },
+    ],
+    [
+      'a non-positive window length',
+      { planType: 'pro', primary: { ...windowInput(), limitWindowSeconds: 0 }, secondary: null },
+    ],
+    [
+      'a negative reset epoch',
+      { planType: 'pro', primary: { ...windowInput(), resetAtEpochSeconds: -1 }, secondary: null },
+    ],
+  ])('rejects %s in the rate-limit block', (_label, rateLimit) => {
+    expect(() => parseSanitizedAuditSidecar({ ...sidecar('2026-08-19T12:00:00.000Z'), rateLimit })).toThrow(
       SidecarValidationError,
     );
   });

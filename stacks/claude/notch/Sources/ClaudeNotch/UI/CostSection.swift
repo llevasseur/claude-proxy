@@ -76,6 +76,14 @@ struct CostSection: View {
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
                 .padding(.top, 2)
+            // The total leaves these out, so it must not pass for complete.
+            if cost.unpricedRequests > 0 {
+                Text("\(Numbers.integer(Double(cost.unpricedRequests))) unpriced, not in the total")
+                    .font(Theme.tiny.monospacedDigit())
+                    .foregroundStyle(Theme.faint)
+                    .lineLimit(1)
+                    .padding(.top, 2)
+            }
         }
 
         if let cost, cost.cost.total > 0 {
@@ -284,7 +292,7 @@ private struct BreakdownBar: View {
             ("out", cost.output, Theme.costOutput),
             ("write", cost.cacheWrite, Theme.costCacheWrite),
             ("read", cost.cacheRead, Theme.costCacheRead),
-        ]
+        ].filter { $0.0 != "write" || $0.1 > 0 }  // GPT reports no cache writes
     }
 
     var body: some View {

@@ -25,7 +25,7 @@ Every relative path above resolves from the stack root, `stacks/codex/` — not 
 repository root. Absolute values still win.
 
 The server ingests existing files before listening, watches atomic renames for low-latency updates, and periodically
-rescans so a missed filesystem event cannot make SQLite stale. Temporary filenames and anything other than
+rescans so a missed filesystem event cannot make SQLite stale. A stored sidecar is not read again. Temporary filenames and anything other than
 `*.audit.json` are ignored. Malformed or unsupported final sidecars are counted in `/api/health`; their contents are
 never returned.
 
@@ -33,6 +33,12 @@ never returned.
 
 - `GET /api/health` reports server, proxy, database, ingest, and SSE state.
 - `GET /api/summary` reports Today's request and token totals plus complete USD cost or an explicit unavailable reason.
+- `GET /api/usage` reports the subscription windows from the newest record that carried limits, in the shape of
+  claude's `/api/usage`. Claude Notch reads it. A window that has reset since is left out, and `unavailable` or `note`
+  says why.
+- `GET /api/usage/stream` sends the same body as server-sent events.
+- `GET /api/digests?days=N` reports the trailing N report days (1 to 365) in the shape of claude's `/api/trends`.
+  `unpricedRequests` counts requests whose model has no catalogue price.
 - `GET /api/events` sends an initial snapshot and monotonic live updates as server-sent events.
 
 ## Recovery

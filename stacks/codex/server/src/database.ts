@@ -6,6 +6,7 @@ import type {
   PricedCost,
   ResolvedCalendarRange,
   SanitizedAuditSidecarV1,
+  SidecarRateLimitObservation,
   TodaySummary,
 } from '@agent-proxy/codex-core';
 import {
@@ -254,6 +255,20 @@ export class UsageDatabase {
       .map(effectiveSidecar)
       .filter((sidecar) => inRange(sidecar.timestamp, bounds));
     return selectByModels(rows, models);
+  }
+
+  /** The newest record that carried limit headers, or null when none has. */
+  latestRateLimit(): Readonly<{ timestamp: string; rateLimit: SidecarRateLimitObservation }> | null {
+    const row = this.database
+      .prepare(
+        `SELECT sidecar_json FROM usage_records
+         WHERE json_extract(sidecar_json, '$.rateLimit') IS NOT NULL
+         ORDER BY event_timestamp DESC LIMIT 1`,
+      )
+      .get();
+    if (row === undefined) return null;
+    const { timestamp, rateLimit } = parseSanitizedAuditSidecar(JSON.parse(String(row.sidecar_json)));
+    return rateLimit === null ? null : Object.freeze({ timestamp, rateLimit });
   }
 
   summary(now: Date, reportTimezone: string): TodaySummary {

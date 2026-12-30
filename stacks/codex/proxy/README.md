@@ -29,8 +29,10 @@ and never alter an exchange already in flight.
 
 Each completed recognized response with valid final usage creates one schema-v1 sidecar. A sidecar contains only a
 record ID, completion timestamp, model, request pathname, response status, upstream request ID, normalized usage,
-and complete or unavailable cost. Writes use a same-directory hidden `*.tmp` file, flush and close it, and atomically
-rename it to an immutable `*.audit.json` name. Readers ignore every non-final filename.
+complete or unavailable cost, and the subscription limits. `rateLimit` holds the plan and, per window, the percentage
+used, length and reset time from the `x-codex-*` response headers, or null when a response carried none. A refused
+request (status 400 or above) that carries those headers is recorded too, with zero usage and the requested model, so a
+429 still updates the limits. Writes use a same-directory hidden `*.tmp` file, flush and close it, and atomically rename it to an immutable `*.audit.json` name. Readers ignore every non-final filename.
 
 `proxy-status.json` exposes `startup`, `ready`, `upstream-error`, and `shutdown` states. It contains only the update
 time, process ID, local listen address, and upstream error count; it never stores the upstream URL, credentials,

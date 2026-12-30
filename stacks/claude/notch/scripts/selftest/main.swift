@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 // Harness for ServiceSupervisor. Run it through scripts/supervisor-selftest.sh, which gives it a
-// scratch HOME, a fake repo, a fake `pnpm` and spare ports (18787, 18788). It never touches the
+// scratch HOME, a fake repo, a fake `pnpm` and spare ports (18787 to 18790). It never touches the
 // real config, logs, ports or login items.
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -47,10 +47,18 @@ func writeConfig(ports: Bool) {
         "repoRoot": "\(fakeDir)/repo",
         "path": "\(fakeDir)/bin:/opt/homebrew/bin:/usr/bin:/bin",
     ]
-    if ports { object["proxyPort"] = 18787; object["serverPort"] = 18788 }
+    if ports { object["proxyPort"] = 18787; object["serverPort"] = 18788; object["codexProxyPort"] = 18789; object["codexServerPort"] = 18790 }
     let dir = ServiceConfig.supportDirectory
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     try? JSONSerialization.data(withJSONObject: object).write(to: ServiceConfig.configURL)
+}
+
+/// Stop a supervisor for good. Its timer keeps ticking after `stopOwned`, so left managing it
+/// would start services again in the middle of a later phase.
+@MainActor
+func retire(_ supervisor: ServiceSupervisor) {
+    supervisor.managesServices = false
+    UserDefaults.standard.removeObject(forKey: "managesServices")
 }
 
 @MainActor
@@ -73,6 +81,17 @@ func run() async {
     let back = await waitFor(25) { a.server == .running(adopted: false) }
     check(back, "B  server restarts by itself: \(a.server)")
 
+    // B2. codex's pair runs beside claude's, and handing claude's ports over leaves it alone
+    let codexUp = await waitFor(20) { a.codexProxy == .running(adopted: false) && a.codexServer == .running(adopted: false) }
+    check(codexUp, "B2 codex's services spawn too: proxy=\(a.codexProxy) server=\(a.codexServer)")
+    a.yieldToExternal(.claude)
+    check(nodes(18787) == 0 && nodes(18788) == 0, "B2 yielding claude stops claude's nodes")
+    check(nodes(18789) == 1 && nodes(18790) == 1, "B2 yielding claude keeps codex's nodes")
+    check(a.codexProxy == .running(adopted: false), "B2 codex's proxy still reads running: \(a.codexProxy)")
+    a.restart()
+    let again = await waitFor(25) { a.proxy == .running(adopted: false) && a.server == .running(adopted: false) && a.codexServer == .running(adopted: false) }
+    check(again, "B2 restart brings every service back: \(a.proxy) \(a.server) \(a.codexServer)")
+
     // C. stopOwned reaps the whole tree
     check(nodes(18787) == 1 && nodes(18788) == 1, "C  nodes alive before stop")
     a.stopOwned()
@@ -81,6 +100,8 @@ func run() async {
     check(a.proxy == .stopped && a.server == .stopped, "C  states are stopped")
     try? await Task.sleep(for: .seconds(3))
     check(nodes(18787) == 0 && nodes(18788) == 0, "C  nothing respawns after stopOwned")
+
+    retire(a)
 
     // D. adoption: an external server on 18788 is adopted and survives stopOwned
     let external = Process()
@@ -95,6 +116,7 @@ func run() async {
     check(nodes(18788) == 1, "D  adoption did not spawn a duplicate")
     b.stopOwned()
     check(nodes(18788) == 1 && nodes(18787) == 0, "D  stopOwned left the adopted server, stopped ours")
+    retire(b)
     external.terminate()
     external.waitUntilExit()
 
@@ -108,6 +130,7 @@ func run() async {
     check(failed, "E  gives up after 5 fast failures: server=\(c.server)")
     if case let .failed(message) = c.server { check(message.contains("boom"), "E  failure message is the last log line: \(message)") }
     c.stopOwned()
+    retire(c)
     try? FileManager.default.removeItem(atPath: "\(fakeDir)/fail")
 
     // F. read-only adoption against whatever really runs on the default ports

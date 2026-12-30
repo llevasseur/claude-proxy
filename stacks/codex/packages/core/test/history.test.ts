@@ -34,6 +34,7 @@ function sidecar(
     },
     cost: { currency: 'USD', amountUsd: '2.250000', catalogueVersion: 'test' },
     costUnavailableReason: null,
+    rateLimit: null,
     ...overrides,
   };
 }

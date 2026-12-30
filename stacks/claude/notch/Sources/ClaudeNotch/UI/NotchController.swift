@@ -53,6 +53,23 @@ final class NotchController: ObservableObject {
         didSet { if contentHeight != oldValue { refreshHitTesting() } }
     }
 
+    /// The tab the open panel shows, remembered across launches.
+    @Published var provider: UsageProvider = NotchController.rememberedProvider() {
+        didSet { if remembersProvider { UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey) } }
+    }
+    private var remembersProvider = true
+    private static let providerKey = "selectedProvider"
+
+    private static func rememberedProvider() -> UsageProvider {
+        UserDefaults.standard.string(forKey: providerKey).flatMap(UsageProvider.init) ?? .claude
+    }
+
+    /// Open on `provider` for this run only; `--provider` uses it for snapshots.
+    func showWithoutRemembering(_ provider: UsageProvider) {
+        remembersProvider = false
+        self.provider = provider
+    }
+
     var onOpen: () -> Void = {}
     var onClose: () -> Void = {}
 

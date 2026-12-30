@@ -57,7 +57,7 @@ enum Theme {
         static let defaultHeight: CGFloat = 348
         /// The window is larger than the panel so the shadow has room.
         static let shadowMargin: CGFloat = 48
-        static let maxHeight: CGFloat = 440
+        static let maxHeight: CGFloat = 500
         static let padding: CGFloat = 24
         static let notchClearance: CGFloat = 16
         static let dialWidth: CGFloat = 124

@@ -1,13 +1,14 @@
 import AppKit
 import NotchCore
 
-/// Owns the store, the supervisor and the panel.
+/// Owns one store per provider, the supervisor and the panel.
 ///
 /// `--preview` uses fixture state, skips the supervisor, and opens pinned-expanded for
-/// screenshots; `--preview-collapsed` does the same but stays in the idle notch.
+/// screenshots; `--preview-collapsed` does the same but stays in the idle notch. `--provider gpt` opens on
+/// that tab without changing the remembered one.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var store: NotchStore?
+    private var stores: [NotchStore] = []
     private var supervisor: ServiceSupervisor?
     private var controller: NotchController?
 
@@ -18,34 +19,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let collapsedPreview = args.contains("--preview-collapsed")
         let preview = collapsedPreview || args.contains("--preview")
 
-        // The supervisor comes first: it owns the configured server port, and the store must
+        // The supervisor comes first: it owns the configured server ports, and each store must
         // read the same one or it polls a port nothing of ours answers on.
         let supervisor = preview ? nil : ServiceSupervisor()
         self.supervisor = supervisor
-        let store: NotchStore
-        if let supervisor, let url = URL(string: "http://127.0.0.1:\(supervisor.serverPort)") {
-            store = NotchStore(baseURL: url)
+        let claude: NotchStore
+        let gpt: NotchStore
+        if let supervisor, let claudeURL = URL(string: "http://127.0.0.1:\(supervisor.serverPort)"),
+           let gptURL = URL(string: "http://127.0.0.1:\(supervisor.codexServerPort)")
+        {
+            claude = NotchStore(baseURL: claudeURL)
+            gpt = NotchStore(provider: .gpt, baseURL: gptURL)
         } else {
-            store = NotchStore.preview()
+            claude = NotchStore.preview()
+            gpt = NotchStore.preview(provider: .gpt)
         }
-        self.store = store
+        stores = [claude, gpt]
         if let supervisor {
             // `scripts/zellij.sh` launches the app this way when it was not running, so it
             // spawns nothing while the panes it is about to open bind the ports.
             if args.contains("--yield-services") {
                 Lifecycle.record("launched with --yield-services: starting nothing for the hand-over window")
-                supervisor.yieldToExternal()
+                supervisor.yieldToExternal(.claude)
             }
             supervisor.start()
-            store.start()
+            for store in stores { store.start() }
             enableLoginItemOnFirstRun()
         }
 
         let controller = NotchController()
-        controller.onOpen = { [weak store] in store?.panelDidOpen() }
-        controller.onClose = { [weak store] in store?.panelDidClose() }
+        if let i = args.firstIndex(of: "--provider"), i + 1 < args.count, let provider = UsageProvider(rawValue: args[i + 1]) {
+            controller.showWithoutRemembering(provider)
+        }
+        controller.onOpen = { [weak self] in self?.stores.forEach { $0.panelDidOpen() } }
+        controller.onClose = { [weak self] in self?.stores.forEach { $0.panelDidClose() } }
         controller.install(
-            rootView: NotchRootView(controller: controller, store: store, supervisor: supervisor, usesFixtures: preview)
+            rootView: NotchRootView(
+                controller: controller, claude: claude, gpt: gpt, supervisor: supervisor, usesFixtures: preview)
         )
         self.controller = controller
 
@@ -82,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         if supervisor != nil { Lifecycle.record("terminating: stopping the services this app started") }
-        store?.stop()
+        for store in stores { store.stop() }
         supervisor?.stopOwned()
     }
 }

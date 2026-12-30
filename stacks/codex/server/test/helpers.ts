@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SanitizedAuditSidecarV1 } from '@agent-proxy/codex-core';
+import type { SanitizedAuditSidecarV1, SidecarRateLimitObservation } from '@agent-proxy/codex-core';
 import type { ServerConfig } from '../src/config.ts';
 
 export async function temporaryDirectory(): Promise<Readonly<{ path: string; cleanup: () => Promise<void> }>> {
@@ -18,6 +18,7 @@ export function sidecar(
     outputTokens?: number;
     model?: string;
     amountUsd?: string;
+    rateLimit?: SidecarRateLimitObservation;
   }> = {},
 ): SanitizedAuditSidecarV1 {
   const inputTokens = options.inputTokens ?? 10;
@@ -45,6 +46,7 @@ export function sidecar(
           catalogueVersion: 'test',
         }),
     costUnavailableReason: options.unavailable ? Object.freeze({ code: 'unknown-model', model: 'future' }) : null,
+    rateLimit: options.rateLimit ?? null,
   });
 }
 

@@ -36,12 +36,16 @@ public protocol NotchAPI: Sendable {
 
 public struct APIClient: NotchAPI {
     public let baseURL: URL
+    public let provider: UsageProvider
     public var usageTimeout: TimeInterval
     public var trendsTimeout: TimeInterval
     private let session: URLSession
 
-    public init(baseURL: URL, usageTimeout: TimeInterval = 4, trendsTimeout: TimeInterval = 20) {
+    public init(
+        baseURL: URL, provider: UsageProvider = .claude, usageTimeout: TimeInterval = 4, trendsTimeout: TimeInterval = 20
+    ) {
         self.baseURL = baseURL
+        self.provider = provider
         self.usageTimeout = usageTimeout
         self.trendsTimeout = trendsTimeout
         let cfg = URLSessionConfiguration.ephemeral
@@ -78,7 +82,7 @@ public struct APIClient: NotchAPI {
     public func trends(days: Int) async throws -> [DayDigest] {
         let n = min(max(days, 1), CostAggregator.maxDays)
         return try await get(
-            TrendsResponse.self, url: url("/api/trends", query: [URLQueryItem(name: "days", value: String(n))]),
+            TrendsResponse.self, url: url(provider.digestsPath, query: [URLQueryItem(name: "days", value: String(n))]),
             timeout: trendsTimeout
         ).digests
     }
