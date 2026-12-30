@@ -27,6 +27,14 @@ struct WatchReading: Equatable, Sendable {
 
     func isCurrent(at now: Date) -> Bool { currentUntil.map { now < $0 } ?? false }
 
+    /// When the widget must be drawn again even if nothing new arrives: as the reading turns old, and
+    /// at midnight, when an old one gains its date.
+    func redraws(after now: Date, calendar: Calendar = .current) -> [Date] {
+        guard usage != nil else { return [] }
+        let midnight = calendar.nextDate(after: now, matching: DateComponents(hour: 0), matchingPolicy: .nextTime)
+        return [currentUntil, midnight].compactMap { $0 }.filter { $0 > now }.sorted()
+    }
+
     /// The same reading marked old, for showing it again before anything has answered.
     var asOld: WatchReading { WatchReading(usage: usage, route: route == .direct ? .savedDirect : route) }
 

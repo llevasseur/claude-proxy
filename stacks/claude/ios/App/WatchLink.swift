@@ -55,16 +55,19 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Ask iOS to run the app later so the watch gets a newer reading. iOS decides when, or whether.
     /// Without the watch app the iPhone app does no background work.
     func scheduleRefresh() {
-        guard WCSession.isSupported() else { return }
-        let session = WCSession.default
-        // Right after a background launch the line is not open yet, and that reads as "not installed".
-        if session.activationState == .activated, !session.isWatchAppInstalled { return }
+        guard WCSession.isSupported(), WCSession.default.isWatchAppInstalled else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
         request.earliestBeginDate = .now.addingTimeInterval(15 * 60)
         try? BGTaskScheduler.shared.submit(request)
     }
 
     func refreshInBackground() async {
+        guard WCSession.isSupported() else { return }
+        // iOS may have just launched the app. Until the line opens nothing can be sent, and the watch
+        // app reads as not installed.
+        for _ in 0..<25 where WCSession.default.activationState != .activated {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
         await readForWatch()
         scheduleRefresh()
     }

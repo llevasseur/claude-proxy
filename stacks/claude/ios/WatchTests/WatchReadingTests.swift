@@ -152,6 +152,32 @@ private func withStore(_ body: (ReadingStore) async throws -> Void) async throws
     }
 }
 
+@Suite struct TheWidgetsTimeline {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = newYork
+        return calendar
+    }
+
+    @Test func anOldReadingGainsItsDateAtMidnight() throws {
+        let reading = WatchReading.choose(own: .empty, phone: try phone(readAt: at(12, 15, 42), failed: true))
+        #expect(text(reading, now: at(12, 23, 50)).widgetTime == "as of 3:42 PM")
+        #expect(reading.redraws(after: at(12, 23, 50), calendar: calendar) == [at(13, 0)])
+        #expect(text(reading, now: at(13, 0)).widgetTime == "as of Dec 12 3:42 PM")
+    }
+
+    @Test func aCurrentReadingAlsoTurnsOld() throws {
+        let reading = WatchReading.choose(own: .empty, phone: try phone(readAt: at(12, 18)))
+        #expect(reading.redraws(after: at(12, 18), calendar: calendar) == [at(12, 18, 15), at(13, 0)])
+        let late = WatchReading.choose(own: .empty, phone: try phone(readAt: at(12, 23, 55)))
+        #expect(late.redraws(after: at(12, 23, 55), calendar: calendar) == [at(13, 0), at(13, 0, 10)])
+    }
+
+    @Test func nothingSavedNeedsNoRedraw() {
+        #expect(WatchReading.empty.redraws(after: at(), calendar: calendar).isEmpty)
+    }
+}
+
 @Suite struct MissingReadings {
     @Test func nothingSavedShowsNoNumberAndNoTime() async throws {
         try await withStore { store in

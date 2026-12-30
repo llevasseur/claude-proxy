@@ -197,11 +197,13 @@ any reading from the iPhone.
   iOS runs the app in the background. The app asks for that every 15 minutes, but iOS may take
   hours, or never do it if you rarely open the app or swipe it closed.
 
-So if the direct route does not work, the widget can be hours behind until you open either app.
+So if the direct route does not work, the widget can be hours behind. Opening the watch app updates
+it. Opening the iPhone app only sends a reading, which watchOS hands over when it chooses.
 
 **A dial with no needle and no color means the number is old.** That happens when:
 
-- a direct reading is an hour old
+- a direct reading is an hour old, or the next request to the Mac failed and the iPhone has sent
+  nothing newer
 - an iPhone reading is 15 minutes old, or the iPhone's own request to the Mac failed
 - you open the app and nothing has answered yet
 

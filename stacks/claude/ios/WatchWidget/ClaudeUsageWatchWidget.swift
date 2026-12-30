@@ -33,9 +33,7 @@ struct Provider: TimelineProvider {
         Task {
             let reading = await ReadingStore.shared?.loadWatchReading(timeout: 10) ?? .empty
             let now = Date.now
-            var entries = [Entry(date: now, reading: reading)]
-            // If watchOS has not refreshed the widget by then, it turns old by itself.
-            if let end = reading.currentUntil, end > now { entries.append(Entry(date: end, reading: reading)) }
+            let entries = ([now] + reading.redraws(after: now)).map { Entry(date: $0, reading: reading) }
             // A request, not a promise: watchOS decides.
             completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
         }
