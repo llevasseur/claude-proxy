@@ -174,8 +174,7 @@ final class ServiceSupervisor: ObservableObject {
 
     func proxyState(_ stack: ServiceStack) -> ServiceState { state(of: stack.proxy) }
 
-    /// Whether the gear menu shows this proxy as off. One that something else runs counts as on,
-    /// whatever the saved choice: the app cannot stop it.
+    /// Whether the gear menu shows this proxy as off. One that something else runs counts as on.
     func isSwitchedOff(_ stack: ServiceStack) -> Bool {
         proxiesOff.contains(stack) && proxyState(stack) != .running(adopted: true)
     }

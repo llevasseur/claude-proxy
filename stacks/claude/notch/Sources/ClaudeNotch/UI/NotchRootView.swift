@@ -76,7 +76,7 @@ struct VisiblePanels {
     var headline: CollapsedHeadline?
 
     /// `selection` is the remembered tab. When it is hidden the first visible one stands in, and
-    /// the memory is left alone, so switching the proxy back on returns to it.
+    /// the memory is unchanged.
     init(_ all: [PanelData], switchedOff: Set<UsageProvider>, selection: UsageProvider) {
         panels = all.filter { !switchedOff.contains($0.provider) }
         selected = panels.first { $0.provider == selection } ?? panels.first

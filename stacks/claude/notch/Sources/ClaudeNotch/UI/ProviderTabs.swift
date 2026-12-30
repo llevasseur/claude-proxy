@@ -1,8 +1,8 @@
 import NotchCore
 import SwiftUI
 
-/// Claude and GPT side by side, without one whose proxy is switched off. Each tab carries its own tightest window, so the one not
-/// selected still says how much is left.
+/// Claude and GPT side by side, minus any whose proxy is off. Each tab carries its own tightest
+/// window, so the one not selected still says how much is left.
 struct ProviderTabs: View {
     let panels: [PanelData]
     @Binding var selection: UsageProvider
