@@ -129,7 +129,7 @@ struct ReadingText {
 
     // MARK: Control Center
 
-    /// Always the 5-hour window, unlike the Lock Screen sizes that have room for only one.
+    /// Always the 5-hour window.
     struct Control: Equatable, Sendable {
         var title: String
         /// When the number was read, date included. Always set beside a percentage: iOS can leave

@@ -111,7 +111,6 @@ private func offline(_ saved: Readings) -> ReadingText {
         // Even a fresh one: iOS may leave it on screen long after it was read.
         let reading = try saved(usage: at(12, 15, 42), trends: at(12, 15, 42))
         #expect(text(reading).control == .init(title: "5h 67% left", readAt: "Dec 12 15:42", needle: 70))
-        // Offline the number keeps its time and loses its needle.
         #expect(offline(reading).control == .init(title: "5h 67% left", readAt: "Dec 12 15:42", needle: nil))
         let yesterday = offline(try saved(usage: at(11, 0, 5), trends: at())).control
         #expect(yesterday == .init(title: "5h 67% left", readAt: "Dec 11 00:05", needle: nil))

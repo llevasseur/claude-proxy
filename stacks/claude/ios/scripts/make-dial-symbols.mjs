@@ -1,5 +1,5 @@
 // Draws the Control Center button's dial icons into Shared/Dial.xcassets. iOS accepts only symbol
-// images there, and Apple's own gauge symbols are empty on the left, the opposite of this dial.
+// images there.
 // Run it after changing the drawing: node stacks/claude/ios/scripts/make-dial-symbols.mjs
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ const center = { x: 100, y: 104 };
 const radius = 78;
 const angle = (left) => 60 - 120 * left;
 
-// Heavier than Notch's dial, to stay readable at the smallest size.
+// Heavier than Notch's dial.
 const arcWidth = 13;
 const needleWidth = 17;
 const needleLength = 55;
@@ -96,7 +96,7 @@ function letter(name, x) {
  * Center then draws nothing. All three hold the same dial. */
 function template(title, paths) {
   const [baseline, capHeight] = [696, 70.459];
-  // Centers the dial on the height of a capital letter, as Apple's symbols are.
+  // Centers the dial on the cap height.
   const bottom = baseline + ((box.bottom - box.top) * scale - capHeight) / 2;
   const line = (id, d) => `  <path id="${id}" fill="none" stroke="#27AAE1" stroke-width="0.5" d="${d}"/>`;
   const guides = Object.entries({ S: baseline, M: 1126, L: 1556 }).flatMap(([size, y]) => [
