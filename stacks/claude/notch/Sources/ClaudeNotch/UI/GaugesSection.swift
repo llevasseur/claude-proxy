@@ -77,7 +77,7 @@ struct GaugeColumn: View {
                 left: MeterText.left(meter),
                 projectedLeft: MeterText.projectedLeft(meter),
                 low: MeterText.isLow(meter),
-                tone: tone,
+                tone: tone.color,
                 isOpen: isOpen,
                 index: index
             )

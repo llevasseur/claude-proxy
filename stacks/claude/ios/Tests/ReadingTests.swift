@@ -33,9 +33,9 @@ private func offline(_ saved: Readings) -> ReadingText {
         let fresh = text(
             .resolve(usage: try SampleReadings.usage(), trends: try SampleReadings.trends(), saved: old, now: at()))
         #expect(fresh.footer == "updated 6:00 PM")
-        #expect(fresh.inline == ["Week 5% · $76.88", "Week 5%"])
-        #expect(fresh.rectangular == ["5h 33%", "Week 5%", "Today $76.88"])
-        #expect(fresh.circular == .init(percent: "5%", fraction: 0.05, staleTime: nil))
+        #expect(fresh.inline == ["Week 95% left · $76.88", "Week 95% left", "95% left"])
+        #expect(fresh.rectangular == ["5h 67% left", "Week 95% left", "Today $76.88"])
+        #expect(fresh.circular == .init(percent: "95%", left: 0.95, staleTime: nil))
     }
 
     @Test func offlineShowsTheSavedReadingAndItsTime() throws {
@@ -43,10 +43,11 @@ private func offline(_ saved: Readings) -> ReadingText {
         #expect(stale.footer == "as of 3:42 PM")
         #expect(
             stale.inline == [
-                "Week 5% as of 3:42 PM · $76.88", "Week 5% as of 3:42 PM", "Week 5% at 3:42 PM", "5% at 3:42 PM",
+                "Week 95% left as of 3:42 PM · $76.88", "Week 95% left as of 3:42 PM", "Week 95% left at 3:42 PM",
+                "95% left at 3:42 PM", "95% at 3:42 PM",
             ])
-        #expect(stale.rectangular == ["5h 33% · Week 5%", "Today $76.88", "as of 3:42 PM"])
-        #expect(stale.circular == .init(percent: "5%", fraction: 0.05, staleTime: "3:42 PM"))
+        #expect(stale.rectangular == ["5h 67% · Week 95% left", "Today $76.88", "as of 3:42 PM"])
+        #expect(stale.circular == .init(percent: "95%", left: 0.95, staleTime: "3:42 PM"))
     }
 
     @Test func nothingSavedShowsNoNumberAndNoTime() {
@@ -55,7 +56,7 @@ private func offline(_ saved: Readings) -> ReadingText {
         #expect(empty.noGauges == "No reading yet")
         #expect(empty.inline == ["Claude · –"])
         #expect(empty.rectangular == ["Today –"])
-        #expect(empty.circular == .init(percent: "–", fraction: 0, staleTime: nil))
+        #expect(empty.circular == .init(percent: "–", left: nil, staleTime: nil))
     }
 
     @Test func aReadingFromAnotherDayShowsItsDate() throws {
@@ -64,8 +65,17 @@ private func offline(_ saved: Readings) -> ReadingText {
         #expect(old.rectangular.last == "as of Dec 11 3:42 PM")
         #expect(old.circular.staleTime == "Dec 11")
         // Read on the 11th, so "today" is still the 11th's cost.
-        #expect(old.inline.first == "Week 5% as of Dec 11 · $9.45")
-        #expect(old.inline.last == "5% on Dec 11")
+        #expect(old.inline.first == "Week 95% left as of Dec 11 · $9.45")
+        #expect(old.inline.last == "95% on Dec 11")
+    }
+}
+
+@Suite struct ReopeningTheApp {
+    @Test func yesterdaysReadingIsNotShownAsCurrent() throws {
+        let read = Readings.resolve(
+            usage: try SampleReadings.usage(), trends: try SampleReadings.trends(), saved: .empty, now: at(11, 15, 42))
+        #expect(text(read.asSaved).footer == "as of Dec 11 3:42 PM")
+        #expect(text(Readings.empty.asSaved).footer == nil)
     }
 }
 
@@ -92,6 +102,45 @@ private func offline(_ saved: Readings) -> ReadingText {
         let t = offline(try saved(usage: at(12, 15, 42), trends: at(12, 14, 10)))
         #expect(t.footer == "as of 2:10 PM")
         #expect(t.circular.staleTime == "3:42 PM")
+    }
+}
+
+@Suite struct ControlCenter {
+    @Test func aReadingAlwaysCarriesItsDateAndTime() throws {
+        // Even a fresh one: iOS may leave it on screen long after it was read.
+        let reading = try saved(usage: at(12, 15, 42), trends: at(12, 15, 42))
+        let expected = ReadingText.Control(title: "Week 95% left", readAt: "Dec 12 15:42")
+        #expect(text(reading).control == expected)
+        #expect(offline(reading).control == expected)
+        #expect(offline(try saved(usage: at(11, 0, 5), trends: at())).control.readAt == "Dec 11 00:05")
+    }
+
+    @Test func nothingSavedShowsNoNumberAndNoTime() throws {
+        #expect(offline(.empty).control == .init(title: "No reading yet", readAt: nil))
+        let noWindows = UsageSnapshot(windows: [], unavailable: "Not measured", observedAt: nil)
+        let t = text(.resolve(usage: noWindows, trends: nil, saved: .empty, now: at()))
+        #expect(t.control == .init(title: "No usage windows", readAt: nil))
+    }
+}
+
+@Suite struct PercentLeftWording {
+    @Test(arguments: [
+        (0, "100%"), (0.004, "100%"), (0.33, "67%"), (0.9, "10%"), (0.958, "4.2%"), (0.9996, "0%"), (1, "0%"), (1.3, "0%"),
+    ])
+    func matchesNotchExceptThatZeroIsPlain(used: Double, shown: String) throws {
+        var window = try SampleReadings.usage().windows[0]
+        window.utilization = used
+        #expect(ReadingText.percentLeft(window) == shown)
+    }
+
+    @Test func spentAndUntouchedWindowsPointTheNeedleAtEAndF() throws {
+        var usage = try SampleReadings.usage()
+        usage.windows = [usage.windows[0]]
+        for (used, left) in [(1.2, 0.0), (0, 1)] {
+            usage.windows[0].utilization = used
+            let t = text(.resolve(usage: usage, trends: nil, saved: .empty, now: at()))
+            #expect(t.circular.left == left)
+        }
     }
 }
 

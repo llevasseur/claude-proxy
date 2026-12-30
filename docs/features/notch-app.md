@@ -38,6 +38,9 @@ The [iPhone widget](../../stacks/claude/widget/README.md) shows the same numbers
 field picks the provider, and each provider has its own saved reading for when the Mac does not
 answer. It shows percent used, not percent left, so a window that has reset reads 0%.
 
+The [native iPhone app](../../stacks/claude/ios/README.md) and its widgets show Claude only. They
+draw Notch's own dials, from `NotchCore`, and show percent left as Notch does.
+
 ## Service supervision
 
 The gauges are worth nothing after a reboot unless the proxies and servers are up, so the app

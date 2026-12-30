@@ -213,6 +213,7 @@ struct CollapsedEars: View {
                 if let headline {
                     HStack(spacing: 3) {
                         MiniGauge(left: MeterText.left(headline.meter), color: color(headline.meter))
+                            .frame(width: Theme.Collapsed.miniGauge, height: Theme.Collapsed.miniGauge * 0.68)
                         Text(headline.provider.title.prefix(1))
                             .font(.system(size: 9, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.muted)

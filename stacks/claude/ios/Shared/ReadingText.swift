@@ -2,7 +2,8 @@ import Foundation
 import NotchCore
 
 /// The words and numbers each size shows. Kept apart from the views so tests can read them.
-/// The wording matches the Scriptable widget in `stacks/claude/widget`.
+/// Percentages are what is left, as in Claude Notch. The Scriptable widget in `stacks/claude/widget`
+/// has the same wording for times, but shows percent used.
 struct ReadingText {
     let readings: Readings
     let now: Date
@@ -59,6 +60,12 @@ struct ReadingText {
         }
     }
 
+    /// One decimal under ten, and a bare `0%` when nothing is left.
+    static func percentLeft(_ window: UsageWindowMeter) -> String {
+        let digits = MeterText.remainingDigits(window)
+        return digits == "0.0" ? "0%" : "\(digits)%"
+    }
+
     /// `resets in 3h 4m`, or nil when the reset time is unknown or already past.
     func reset(_ window: UsageWindowMeter) -> String? {
         guard let date = window.resetsAt.flatMap(UsageMath.parseDate), date > now else { return nil }
@@ -68,41 +75,46 @@ struct ReadingText {
     // MARK: Lock Screen
 
     private static func summary(_ window: UsageWindowMeter) -> String {
-        "\(shortLabel(window)) \(Format.percent(window.utilization))"
+        "\(shortLabel(window)) \(percentLeft(window))"
     }
 
     private var todayCost: String { readings.cost(.today).map { Format.usd($0.cost.total) } ?? "–" }
 
     /// Longest wording first; the view uses the first that fits beside the date iOS adds. The cost
-    /// is dropped first and the time never is.
+    /// goes first, then the window's name, then "left". The time never does.
     var inline: [String] {
         guard let window = UsageMath.headline(readings.windows) else {
             let age = readings.staleSince.map { " as of \(shortStaleTime($0))" } ?? ""
             return ["Claude\(age) · \(todayCost)"]
         }
-        let usage = Self.summary(window)
-        guard let since = readings.staleSince else { return ["\(usage) · \(todayCost)", usage] }
+        let percent = "\(Self.percentLeft(window)) left"
+        let usage = "\(Self.shortLabel(window)) \(percent)"
+        guard let since = readings.staleSince else { return ["\(usage) · \(todayCost)", usage, percent] }
         let when = shortStaleTime(since)
         let preposition = parts(since).day == nil ? "at" : "on"
         return [
             "\(usage) as of \(when) · \(todayCost)",
             "\(usage) as of \(when)",
             "\(usage) \(preposition) \(when)",
-            "\(Format.percent(window.utilization)) \(preposition) \(when)",
+            "\(percent) \(preposition) \(when)",
+            "\(Self.percentLeft(window)) \(preposition) \(when)",
         ]
     }
 
     /// At most three lines. A saved reading puts both windows on the first, so its time fits.
     var rectangular: [String] {
         let usage = readings.windows.filter { $0.kind == "5h" || $0.kind == "week" }.map(Self.summary)
-        guard let since = readings.staleSince else { return usage + ["Today \(todayCost)"] }
-        let joined = usage.isEmpty ? [] : [usage.joined(separator: " · ")]
+        guard let since = readings.staleSince else {
+            return usage.map { "\($0) left" } + ["Today \(todayCost)"]
+        }
+        let joined = usage.isEmpty ? [] : [usage.joined(separator: " · ") + " left"]
         return joined + ["Today \(todayCost)", staleLabel(since)]
     }
 
     struct Circular: Equatable {
         var percent: String
-        var fraction: Double
+        /// Fraction left for the gauge. Nil with no reading, which draws no needle.
+        var left: Double?
         /// Set for a saved reading only; the view then draws a pause mark too.
         var staleTime: String?
     }
@@ -110,8 +122,32 @@ struct ReadingText {
     var circular: Circular {
         let window = UsageMath.headline(readings.windows)
         return Circular(
-            percent: window.map { Format.percent($0.utilization) } ?? "–",
-            fraction: min(max(window?.utilization ?? 0, 0), 1),
+            percent: window.map(Self.percentLeft) ?? "–",
+            left: window.map(MeterText.left),
             staleTime: readings.usageStaleSince.map(shortStaleTime))
+    }
+
+    // MARK: Control Center
+
+    struct Control: Equatable, Sendable {
+        var title: String
+        /// When the number was read, date included. Always set beside a percentage: iOS can leave
+        /// a control on screen for days without asking for a new one, so it must age honestly.
+        var readAt: String?
+    }
+
+    var control: Control {
+        guard let usage = readings.usage else { return Control(title: "No reading yet", readAt: nil) }
+        guard let window = UsageMath.headline(readings.windows) else {
+            return Control(title: "No usage windows", readAt: nil)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        // 24-hour, as in Notch: the control cuts off text as long as "Dec 30, 12:58 PM".
+        formatter.dateFormat = "MMM d HH:mm"
+        return Control(
+            title: "\(Self.shortLabel(window)) \(Self.percentLeft(window)) left",
+            readAt: formatter.string(from: usage.at))
     }
 }

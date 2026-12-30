@@ -252,3 +252,24 @@ func meter(_ kind: String, util: Double, status: PaceStatus, projected: Double? 
         #expect(LifecycleText.signalName(9) == "signal 9")
     }
 }
+
+@Suite struct MeterTextTests {
+    @Test func leftIsWhatIsNotUsedAndStaysOnTheDial() {
+        #expect(abs(MeterText.left(meter("5h", util: 0.33, status: .safe)) - 0.67) < 1e-9)
+        #expect(MeterText.left(meter("5h", util: 1.2, status: .exhausted)) == 0)
+        #expect(MeterText.projectedLeft(meter("5h", util: 0.3, status: .aggressive, projected: 1.4)) == 0)
+        #expect(MeterText.projectedLeft(meter("5h", util: 0.3, status: .safe)) == nil)
+    }
+
+    @Test func digitsGainADecimalUnderTen() {
+        #expect(MeterText.remainingDigits(meter("5h", util: 0, status: .safe)) == "100")
+        #expect(MeterText.remainingDigits(meter("5h", util: 0.33, status: .safe)) == "67")
+        #expect(MeterText.remainingDigits(meter("5h", util: 0.958, status: .safe)) == "4.2")
+        #expect(MeterText.remainingDigits(meter("5h", util: 1.2, status: .exhausted)) == "0.0")
+    }
+
+    @Test func lampLightsNearEmptyOnly() {
+        #expect(!MeterText.isLow(meter("5h", util: 0.85, status: .safe)))
+        #expect(MeterText.isLow(meter("5h", util: 0.95, status: .safe)))
+    }
+}
