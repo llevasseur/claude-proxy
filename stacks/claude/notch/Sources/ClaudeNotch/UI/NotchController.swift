@@ -155,7 +155,7 @@ final class NotchController: ObservableObject {
             MainActor.assumeIsolated { self?.pointerMoved() }
             return event
         }) { monitors.append(m) }
-        // A click anywhere else on the system dismisses.
+        // A click anywhere else on the system dismisses, unless the panel is pinned.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.clickedOutside() }
         }) { monitors.append(m) }
@@ -235,7 +235,7 @@ final class NotchController: ObservableObject {
     }
 
     private func clickedOutside() {
-        guard isExpanded, menuDepth == 0, popoverCount == 0 else { return }
+        guard isExpanded, !holdsOpen else { return }
         if hotRect.contains(NSEvent.mouseLocation) { return }
         collapse()
     }
