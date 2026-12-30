@@ -52,14 +52,16 @@ struct GaugesView: View {
     var body: some View {
         GeometryReader { geo in
             let s = min(geo.size.width / Self.design.width, geo.size.height / Self.design.height)
+            // Everything moves up for the time, which is wide enough to reach the outer names.
+            let up: CGFloat = text.widgetTime == nil ? 0 : 4
             ZStack {
-                gauge(text.week, width: 58, tilt: -16, s).position(x: 35 * s, y: 48 * s)
-                gauge(text.fiveHour, width: 70, tilt: 0, s).position(x: 96 * s, y: (text.widgetTime == nil ? 39 : 35) * s)
-                gauge(text.fable, width: 58, tilt: 16, s).position(x: 157 * s, y: 48 * s)
+                gauge(text.week, width: 58, tilt: -16, s).position(x: 35 * s, y: (48 - up) * s)
+                gauge(text.fiveHour, width: 70, tilt: 0, s).position(x: 96 * s, y: (39 - up) * s)
+                gauge(text.fable, width: 58, tilt: 16, s).position(x: 157 * s, y: (48 - up) * s)
                 if let time = text.widgetTime {
                     Text(time).font(.system(size: 10 * s, weight: .medium))
                         .foregroundStyle(text.isCurrent ? Color.white.opacity(0.65) : .orange)
-                        .position(x: 96 * s, y: 77 * s)
+                        .position(x: 96 * s, y: 78 * s)
                 }
             }
             .lineLimit(1)

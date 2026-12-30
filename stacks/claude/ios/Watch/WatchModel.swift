@@ -32,8 +32,10 @@ final class WatchModel {
             waiting = "Asking your Mac…"
             if await askMac(store) { return }
         }
-        // Whatever the iPhone sent earlier, while it reads a newer one.
+        // Whatever the iPhone sent earlier, while it reads a newer one. The widget gets it now too, in
+        // case the app is closed before the iPhone answers.
         reading = store.savedWatchReading
+        WidgetCenter.shared.reloadAllTimelines()
         waiting = "Asking your iPhone…"
         let answered = await PhoneLink.shared.askPhone()
         hasAddress = store.phone?.address != nil
