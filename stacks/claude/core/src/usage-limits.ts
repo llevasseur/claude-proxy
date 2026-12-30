@@ -288,13 +288,10 @@ function liveEntries(payload: JsonValue) {
 }
 
 /**
- * Whether an `/api/oauth/usage` payload reports the weekly window and no 5-hour one,
- * which is what an account with no 5-hour limit looks like.
+ * Whether an `/api/oauth/usage` payload reports the weekly window and no 5-hour one.
  *
- * Absent is not the same as unreadable: any trace of the window (an entry without a
- * usable `percent`, a renamed kind still grouped under `session`, a non-null top-level
- * `five_hour`) answers false, and so does a payload without the weekly window to vouch
- * for it.
+ * False on any trace of the 5-hour window (an entry without a usable `percent`, a
+ * `session` group, a non-null top-level `five_hour`) or without a readable weekly one.
  */
 export function liveUsageLacksFiveHour<Candidate>(raw: Candidate): boolean {
   if (parseLiveUsage(raw).week === undefined) return false;
@@ -675,9 +672,8 @@ export interface BuildUsageLimitsOptions {
   anchors?: Partial<Record<UsageWindowKind, string>>;
   /**
    * When the last poll was taken, if it had no 5-hour window (see
-   * {@link liveUsageLacksFiveHour}). The account then has no such limit, so there is
-   * nothing to estimate. Holds however old the poll is, until a newer one or a newer
-   * request's headers report the window again.
+   * {@link liveUsageLacksFiveHour}). Holds until a newer poll or a newer request's
+   * headers report the window again.
    */
   fiveHourAbsentAt?: string | null;
   /**

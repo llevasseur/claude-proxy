@@ -103,7 +103,7 @@ describe('buildUsage — the 5-hour window Anthropic stopped reporting', () => {
   const kinds = async (limits: UsageLimitConfig = {}) =>
     (await buildUsage(logDir, limits, NOW)).usage.windows.map((w) => `${w.kind}:${w.source}`);
 
-  // Six completed 5-hour windows of history, so a learned ceiling is always on offer.
+  // Enough history for a learned ceiling.
   beforeEach(async () => {
     for (const hoursAgo of [32, 20, 8]) await capture(hoursAgo * 60);
     await capture(10);
