@@ -60,7 +60,7 @@ struct ReadingText {
         }
     }
 
-    /// `67%`, or `4.2%` under ten. `0%` when nothing is left.
+    /// One decimal under ten, and a bare `0%` when nothing is left.
     static func percentLeft(_ window: UsageWindowMeter) -> String {
         let digits = MeterText.remainingDigits(window)
         return digits == "0.0" ? "0%" : "\(digits)%"

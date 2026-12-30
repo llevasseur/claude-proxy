@@ -85,7 +85,7 @@ struct MediumView: View {
     }
 }
 
-/// `Today $76.88 1K req` on one line.
+/// Label, cost and request count on one line.
 private struct CostLine: View {
     let label: String
     let summary: CostSummary

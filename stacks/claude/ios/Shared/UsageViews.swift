@@ -28,7 +28,7 @@ extension DialColors {
         low: PaceStatus.exhausted.color)
 }
 
-/// `67% left`, the percentage large.
+/// The percentage large, then "left".
 struct PercentLeft: View {
     let window: UsageWindowMeter
     let size: CGFloat
