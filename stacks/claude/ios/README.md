@@ -91,7 +91,7 @@ The new version replaces the old one and keeps the address, the saved reading an
 | Lock Screen circular | a mini gauge and percent left for the window closest to its limit |
 | Lock Screen rectangular | 5h and weekly percent left, today's cost |
 | Lock Screen inline | percent left for the window closest to its limit, and today's cost |
-| Control Center button | percent left for the window closest to its limit, and when it was read |
+| Control Center button | a small dial and percent left for the 5-hour window, and when it was read |
 
 How to read a dial:
 
@@ -114,20 +114,29 @@ To add it (iOS 18 or newer):
 
 1. Swipe down from the top right corner to open Control Center.
 2. Tap **+** in the top left corner, then **Add a Control** at the bottom.
-3. Find **Claude Usage**, or search for it, and tap its fuel pump.
+3. Find **Claude Usage**, or search for it, and tap its dial.
 4. **Make it wider: drag the handle at its bottom right corner to the right.** The smallest size
-   shows only the fuel pump, with no percentage. iOS allows no text there.
+   shows only the dial, with no percentage. iOS allows no text there.
 5. Tap an empty spot to finish.
 
 iOS also offers the button for the two bottom corners of the Lock Screen and, on iPhones that have
-one, the Action button. Expect only the fuel pump there. It still opens the app. Neither place has
+one, the Action button. Expect only the dial there. It still opens the app. Neither place has
 been tried.
 
-It reads, for example, `Week 79% left` with `Dec 30 14:58` under it. Tapping it opens the app.
+It reads, for example, `5h 67% left` with `Dec 30 14:58` under it. Tapping it opens the app.
+
+**It always shows the 5-hour limit**, even when the weekly one is closer to running out. If the
+server sends no 5-hour window, it says "No 5h reading" and shows no number.
+
+**The needle moves in steps of 10%,** from F on the left to E on the right, so at 4% it already
+points at E. The exact percentage is in the text. **A dial with no needle means the number is not
+current:** the server did not answer, or there is no reading. A percentage beside it is the saved
+one, from the time on the second line.
 
 **The second line is when the number was read, and it is always there.** iOS does not ask for a new
 number when you open Control Center. The app asks when you open it, and so do the widgets when iOS
-refreshes them, so the button can lag behind. With no saved reading it says "No reading yet".
+refreshes them, so the button, needle included, can lag behind. With no saved reading it says
+"No reading yet".
 
 ## When the server does not answer
 
@@ -140,7 +149,7 @@ when it was read:
 | Lock Screen circular | a pause mark beside the percentage and the time below it |
 | Lock Screen rectangular | `as of <time>` on the last line; 5h and weekly share the first |
 | Lock Screen inline | `as of <time>` after the percentage |
-| Control Center button | the date and time it was read, as always |
+| Control Center button | the dial has no needle; the date and time it was read is there, as always |
 
 The rules are the Scriptable widget's:
 
@@ -198,6 +207,17 @@ The app shares Notch's `NotchCore` code, so after changing that, run Notch's tes
 To see the offline state without stopping your server, open the app once with the real address,
 then save an address nothing listens on, such as `http://127.0.0.1:8799`.
 
+## Change the button's dial
+
+iOS draws only symbol images in a Control Center button, so its dial is 12 of them: one for each
+10%, and one with no needle. A script draws them into `Shared/Dial.xcassets`. To change how they
+look, edit the script and run it from the repository root:
+
+    node stacks/claude/ios/scripts/make-dial-symbols.mjs
+
+Then look at the button in Control Center. A symbol iOS cannot use there can still build, pass the
+tests and show up blank.
+
 ## What is in this folder
 
 | Folder | Holds |
@@ -206,6 +226,7 @@ then save an address nothing listens on, such as `http://127.0.0.1:8799`.
 | `Widget/` | the widgets, their layouts and the Control Center button |
 | `Shared/` | code both use: loading, saving, the dial rows, and the wording of each size |
 | `Tests/` | tests of `Shared/`, against Notch's sample server answers |
+| `scripts/` | the script that draws the button's dial |
 | `Config/` | the app's ID, and the settings that let the app and widgets share saved data |
 
 The dials, percent-left sums, server client, data models, cost sums, day keys and number formats
