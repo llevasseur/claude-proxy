@@ -11,6 +11,11 @@
 		C1A0DE000000000000000003 /* NotchCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1A0DE000000000000000004 /* NotchCore */; };
 		C1A0DE000000000000000005 /* NotchCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1A0DE000000000000000006 /* NotchCore */; };
 		C1A0DE000000000000000007 /* ClaudeUsageWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C1A0DE000000000000000008 /* ClaudeUsageWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C1A0DE00000000000000003F /* NotchCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1A0DE00000000000000003E /* NotchCore */; };
+		C1A0DE00000000000000004A /* NotchCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1A0DE000000000000000049 /* NotchCore */; };
+		C1A0DE000000000000000055 /* NotchCore in Frameworks */ = {isa = PBXBuildFile; productRef = C1A0DE000000000000000054 /* NotchCore */; };
+		C1A0DE00000000000000005B /* ClaudeUsageWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C1A0DE00000000000000003A /* ClaudeUsageWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C1A0DE00000000000000005D /* ClaudeUsageWatchWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C1A0DE000000000000000045 /* ClaudeUsageWatchWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -20,6 +25,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = C1A0DE00000000000000000B;
 			remoteInfo = ClaudeUsageWidget;
+		};
+		C1A0DE00000000000000005F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C1A0DE00000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C1A0DE000000000000000039;
+			remoteInfo = ClaudeUsageWatch;
+		};
+		C1A0DE000000000000000061 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C1A0DE00000000000000000A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C1A0DE000000000000000044;
+			remoteInfo = ClaudeUsageWatchWidget;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -35,6 +54,28 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C1A0DE00000000000000005A /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				C1A0DE00000000000000005B /* ClaudeUsageWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE00000000000000005C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C1A0DE00000000000000005D /* ClaudeUsageWatchWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -46,7 +87,41 @@
 		C1A0DE000000000000000012 /* ClaudeUsage.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClaudeUsage.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1A0DE000000000000000008 /* ClaudeUsageWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClaudeUsageWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C1A0DE000000000000000013 /* ClaudeUsageTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ClaudeUsageTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1A0DE000000000000000034 /* Watch-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Watch-Info.plist"; sourceTree = "<group>"; };
+		C1A0DE00000000000000003A /* ClaudeUsageWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClaudeUsageWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1A0DE000000000000000045 /* ClaudeUsageWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClaudeUsageWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C1A0DE000000000000000050 /* ClaudeUsageWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ClaudeUsageWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		C1A0DE000000000000000043 /* Exceptions for "Shared" folder in "ClaudeUsageWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Dial.xcassets,
+				OpenClaudeUsage.swift,
+				UsageViews.swift,
+			);
+			target = C1A0DE000000000000000039 /* ClaudeUsageWatch */;
+		};
+		C1A0DE00000000000000004E /* Exceptions for "Shared" folder in "ClaudeUsageWatchWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Dial.xcassets,
+				OpenClaudeUsage.swift,
+				UsageViews.swift,
+			);
+			target = C1A0DE000000000000000044 /* ClaudeUsageWatchWidget */;
+		};
+		C1A0DE000000000000000059 /* Exceptions for "Shared" folder in "ClaudeUsageWatchTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Dial.xcassets,
+				OpenClaudeUsage.swift,
+				UsageViews.swift,
+			);
+			target = C1A0DE00000000000000004F /* ClaudeUsageWatchTests */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		C1A0DE000000000000000014 /* App */ = {
@@ -61,12 +136,37 @@
 		};
 		C1A0DE000000000000000016 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				C1A0DE000000000000000043 /* Exceptions for "Shared" folder in "ClaudeUsageWatch" target */,
+				C1A0DE00000000000000004E /* Exceptions for "Shared" folder in "ClaudeUsageWatchWidget" target */,
+				C1A0DE000000000000000059 /* Exceptions for "Shared" folder in "ClaudeUsageWatchTests" target */,
+			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
 		C1A0DE000000000000000017 /* Tests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		C1A0DE000000000000000035 /* Watch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		C1A0DE000000000000000036 /* WatchWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchWidget;
+			sourceTree = "<group>";
+		};
+		C1A0DE000000000000000037 /* WatchShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchShared;
+			sourceTree = "<group>";
+		};
+		C1A0DE000000000000000038 /* WatchTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -96,6 +196,30 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C1A0DE00000000000000003C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1A0DE00000000000000003F /* NotchCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE000000000000000047 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1A0DE00000000000000004A /* NotchCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE000000000000000052 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1A0DE000000000000000055 /* NotchCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -105,8 +229,12 @@
 				C1A0DE000000000000000011 /* README.md */,
 				C1A0DE000000000000000014 /* App */,
 				C1A0DE000000000000000015 /* Widget */,
+				C1A0DE000000000000000035 /* Watch */,
+				C1A0DE000000000000000036 /* WatchWidget */,
 				C1A0DE000000000000000016 /* Shared */,
+				C1A0DE000000000000000037 /* WatchShared */,
 				C1A0DE000000000000000017 /* Tests */,
+				C1A0DE000000000000000038 /* WatchTests */,
 				C1A0DE00000000000000001C /* Config */,
 				C1A0DE00000000000000001D /* Products */,
 			);
@@ -118,6 +246,7 @@
 				C1A0DE00000000000000000D /* Config.xcconfig */,
 				C1A0DE00000000000000000E /* App-Info.plist */,
 				C1A0DE00000000000000000F /* Widget-Info.plist */,
+				C1A0DE000000000000000034 /* Watch-Info.plist */,
 				C1A0DE000000000000000010 /* ClaudeUsage.entitlements */,
 			);
 			path = Config;
@@ -129,6 +258,9 @@
 				C1A0DE000000000000000012 /* ClaudeUsage.app */,
 				C1A0DE000000000000000008 /* ClaudeUsageWidget.appex */,
 				C1A0DE000000000000000013 /* ClaudeUsageTests.xctest */,
+				C1A0DE00000000000000003A /* ClaudeUsageWatch.app */,
+				C1A0DE000000000000000045 /* ClaudeUsageWatchWidget.appex */,
+				C1A0DE000000000000000050 /* ClaudeUsageWatchTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -144,11 +276,13 @@
 				C1A0DE000000000000000018 /* Frameworks */,
 				C1A0DE000000000000000021 /* Resources */,
 				C1A0DE00000000000000000C /* Embed Foundation Extensions */,
+				C1A0DE00000000000000005A /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				C1A0DE000000000000000022 /* PBXTargetDependency */,
+				C1A0DE00000000000000005E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				C1A0DE000000000000000014 /* App */,
@@ -210,6 +344,83 @@
 			productReference = C1A0DE000000000000000013 /* ClaudeUsageTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		C1A0DE000000000000000039 /* ClaudeUsageWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C1A0DE000000000000000040 /* Build configuration list for PBXNativeTarget "ClaudeUsageWatch" */;
+			buildPhases = (
+				C1A0DE00000000000000003B /* Sources */,
+				C1A0DE00000000000000003C /* Frameworks */,
+				C1A0DE00000000000000003D /* Resources */,
+				C1A0DE00000000000000005C /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C1A0DE000000000000000060 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C1A0DE000000000000000035 /* Watch */,
+				C1A0DE000000000000000016 /* Shared */,
+				C1A0DE000000000000000037 /* WatchShared */,
+			);
+			name = ClaudeUsageWatch;
+			packageProductDependencies = (
+				C1A0DE00000000000000003E /* NotchCore */,
+			);
+			productName = ClaudeUsageWatch;
+			productReference = C1A0DE00000000000000003A /* ClaudeUsageWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C1A0DE000000000000000044 /* ClaudeUsageWatchWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C1A0DE00000000000000004B /* Build configuration list for PBXNativeTarget "ClaudeUsageWatchWidget" */;
+			buildPhases = (
+				C1A0DE000000000000000046 /* Sources */,
+				C1A0DE000000000000000047 /* Frameworks */,
+				C1A0DE000000000000000048 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C1A0DE000000000000000036 /* WatchWidget */,
+				C1A0DE000000000000000016 /* Shared */,
+				C1A0DE000000000000000037 /* WatchShared */,
+			);
+			name = ClaudeUsageWatchWidget;
+			packageProductDependencies = (
+				C1A0DE000000000000000049 /* NotchCore */,
+			);
+			productName = ClaudeUsageWatchWidget;
+			productReference = C1A0DE000000000000000045 /* ClaudeUsageWatchWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C1A0DE00000000000000004F /* ClaudeUsageWatchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C1A0DE000000000000000056 /* Build configuration list for PBXNativeTarget "ClaudeUsageWatchTests" */;
+			buildPhases = (
+				C1A0DE000000000000000051 /* Sources */,
+				C1A0DE000000000000000052 /* Frameworks */,
+				C1A0DE000000000000000053 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C1A0DE000000000000000038 /* WatchTests */,
+				C1A0DE000000000000000016 /* Shared */,
+				C1A0DE000000000000000037 /* WatchShared */,
+			);
+			name = ClaudeUsageWatchTests;
+			packageProductDependencies = (
+				C1A0DE000000000000000054 /* NotchCore */,
+			);
+			productName = ClaudeUsageWatchTests;
+			productReference = C1A0DE000000000000000050 /* ClaudeUsageWatchTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -240,6 +451,9 @@
 				C1A0DE00000000000000001E /* ClaudeUsage */,
 				C1A0DE00000000000000000B /* ClaudeUsageWidget */,
 				C1A0DE000000000000000026 /* ClaudeUsageTests */,
+				C1A0DE000000000000000039 /* ClaudeUsageWatch */,
+				C1A0DE000000000000000044 /* ClaudeUsageWatchWidget */,
+				C1A0DE00000000000000004F /* ClaudeUsageWatchTests */,
 			);
 		};
 /* End PBXProject section */
@@ -260,6 +474,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C1A0DE000000000000000029 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE00000000000000003D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE000000000000000048 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE000000000000000053 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -290,6 +525,27 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C1A0DE00000000000000003B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE000000000000000046 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C1A0DE000000000000000051 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -297,6 +553,16 @@
 			isa = PBXTargetDependency;
 			target = C1A0DE00000000000000000B /* ClaudeUsageWidget */;
 			targetProxy = C1A0DE000000000000000009 /* PBXContainerItemProxy */;
+		};
+		C1A0DE00000000000000005E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C1A0DE000000000000000039 /* ClaudeUsageWatch */;
+			targetProxy = C1A0DE00000000000000005F /* PBXContainerItemProxy */;
+		};
+		C1A0DE000000000000000060 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C1A0DE000000000000000044 /* ClaudeUsageWatchWidget */;
+			targetProxy = C1A0DE000000000000000061 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -419,6 +685,94 @@
 			};
 			name = Release;
 		};
+		C1A0DE000000000000000041 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/ClaudeUsage.entitlements;
+				INFOPLIST_FILE = "Config/Watch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Claude Usage";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		C1A0DE000000000000000042 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/ClaudeUsage.entitlements;
+				INFOPLIST_FILE = "Config/Watch-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Claude Usage";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		C1A0DE00000000000000004C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/ClaudeUsage.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Claude Usage";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		C1A0DE00000000000000004D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/ClaudeUsage.entitlements;
+				INFOPLIST_FILE = "Config/Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Claude Usage";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchkitapp.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		C1A0DE000000000000000057 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		C1A0DE000000000000000058 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).watchtests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -458,6 +812,33 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C1A0DE000000000000000040 /* Build configuration list for PBXNativeTarget "ClaudeUsageWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1A0DE000000000000000041 /* Debug */,
+				C1A0DE000000000000000042 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C1A0DE00000000000000004B /* Build configuration list for PBXNativeTarget "ClaudeUsageWatchWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1A0DE00000000000000004C /* Debug */,
+				C1A0DE00000000000000004D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C1A0DE000000000000000056 /* Build configuration list for PBXNativeTarget "ClaudeUsageWatchTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1A0DE000000000000000057 /* Debug */,
+				C1A0DE000000000000000058 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -477,6 +858,18 @@
 			productName = NotchCore;
 		};
 		C1A0DE000000000000000006 /* NotchCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NotchCore;
+		};
+		C1A0DE00000000000000003E /* NotchCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NotchCore;
+		};
+		C1A0DE000000000000000049 /* NotchCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NotchCore;
+		};
+		C1A0DE000000000000000054 /* NotchCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NotchCore;
 		};
