@@ -8,6 +8,8 @@ enum ServiceState: Equatable {
     /// `adopted` means something else started it (a zellij pane, say) and this app must not stop it.
     case running(adopted: Bool)
     case stopped
+    /// Switched off by hand, so not started until it is switched on again.
+    case off
     case failed(String)
 }
 
@@ -41,6 +43,10 @@ final class ServiceSupervisor: ObservableObject {
         }
     }
 
+    /// Stacks whose proxy is switched off. Persisted. Their servers keep running, so the panel can
+    /// still show the last reading.
+    @Published private(set) var proxiesOff: Set<ServiceStack> = []
+
     let proxyPort: Int
     let serverPort: Int
     let adminPort: Int
@@ -48,6 +54,7 @@ final class ServiceSupervisor: ObservableObject {
     let codexServerPort: Int
 
     private static let managesKey = "managesServices"
+    private static let proxiesOffKey = "proxiesOff"
     private static let tickInterval: TimeInterval = 10
     private static let fastFailureWindow: TimeInterval = 30
     private static let maxFastFailures = 5
@@ -93,6 +100,8 @@ final class ServiceSupervisor: ObservableObject {
         if UserDefaults.standard.object(forKey: Self.managesKey) != nil {
             managesServices = UserDefaults.standard.bool(forKey: Self.managesKey)
         }
+        let off = UserDefaults.standard.stringArray(forKey: Self.proxiesOffKey) ?? []
+        proxiesOff = Set(off.compactMap(ServiceStack.init))
     }
 
     // MARK: Contract
@@ -123,7 +132,10 @@ final class ServiceSupervisor: ObservableObject {
     /// Stop only what this app started: the whole process group, so pnpm's node goes too.
     /// Blocks up to a few seconds. Safe to call repeatedly and when nothing is owned.
     func stopOwned(_ stacks: [ServiceStack] = ServiceStack.allCases) {
-        let kinds = ServiceKind.allCases.filter { stacks.contains($0.stack) }
+        stopOwned(kinds: ServiceKind.allCases.filter { stacks.contains($0.stack) })
+    }
+
+    private func stopOwned(kinds: [ServiceKind]) {
         for kind in kinds { runtimes[kind]?.process?.requestTermination() }
         for kind in kinds {
             guard let runtime = runtimes[kind] else { continue }
@@ -140,6 +152,28 @@ final class ServiceSupervisor: ObservableObject {
             setState(.stopped, for: kind)
         }
     }
+
+    /// Switch one stack's proxy on or off. Off stops it only if this app started it. A client still
+    /// pointed at a stopped proxy gets connection errors; nothing falls back to the provider.
+    func setProxy(_ stack: ServiceStack, on: Bool) {
+        guard on == proxiesOff.contains(stack) else { return }
+        if on { proxiesOff.remove(stack) } else { proxiesOff.insert(stack) }
+        UserDefaults.standard.set(proxiesOff.map(\.rawValue).sorted(), forKey: Self.proxiesOffKey)
+        guard started else { return }
+        let kind = stack.proxy
+        if on {
+            runtimes[kind]?.wasAdopted = false
+            runtimes[kind]?.missedProbes = 0
+            runtimes[kind]?.fastFailures = 0
+            runtimes[kind]?.gaveUp = false
+        } else {
+            stopOwned(kinds: [kind])
+            if proxyState(stack) != .running(adopted: true) { setState(.off, for: kind) }
+        }
+        Task { @MainActor in await reconcile(kind) }
+    }
+
+    func proxyState(_ stack: ServiceStack) -> ServiceState { state(of: stack.proxy) }
 
     /// Hand one stack's ports to whoever asked: stop what this app started and spawn nothing for a
     /// while. Whatever binds the ports next is adopted on the following tick; if nothing does,
@@ -248,7 +282,7 @@ final class ServiceSupervisor: ObservableObject {
 
         // A child of ours: it is either still coming up or fine. Its exit arrives separately.
         if let process = runtime.process, process.isRunning {
-            if state(of: kind) == .starting, await Probe.answers(kind, port: port(kind)) {
+            if state(of: kind) == .starting, await Probe.answers(kind, port: port(kind)), runtime.process === process {
                 setState(.running(adopted: false), for: kind)
             }
             return
@@ -266,6 +300,10 @@ final class ServiceSupervisor: ObservableObject {
             runtime.wasAdopted = true
             runtime.missedProbes = 0
             setState(.running(adopted: true), for: kind)
+            return
+        }
+        if kind == kind.stack.proxy, proxiesOff.contains(kind.stack) {
+            setState(.off, for: kind)
             return
         }
         if runtime.restartTask != nil { return }

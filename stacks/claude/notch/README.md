@@ -75,6 +75,10 @@ passed, as `CODEX_PROXY_PORT` and `CODEX_SERVER_PORT`, so they win over the root
   last log line and stops retrying until you restart services from the menu.
 - "Dashboard" opens `http://localhost:5173/`, starting `pnpm admin` first if nothing answers.
 - "Manage services" off stops what the app started and stops it starting anything.
+- "Claude proxy" and "GPT proxy" in the gear menu switch one proxy off and on. The choice is
+  remembered, the server stays up, and the footer says "off". Clients still pointed at that proxy
+  get connection errors, because nothing falls back to the provider. A proxy the app only adopted
+  is labelled "running externally" and its switch is locked.
 
 net-server is not managed.
 
@@ -128,5 +132,5 @@ If the app is force-quit, its services can keep running. The next launch adopts 
 
 `swift test --package-path stacks/claude/notch` runs the core tests.
 `scripts/supervisor-selftest.sh` runs the supervisor against a fake repo, a fake `pnpm` and
-ports 18787 to 18790 under a scratch HOME: spawn, restart, adoption, give-up, and that
-quitting reaps the grandchild processes. It touches nothing real.
+ports 18787 to 18790 under a scratch HOME: spawn, restart, switching a proxy off and on,
+adoption, give-up, and that quitting reaps the grandchild processes. It touches nothing real.

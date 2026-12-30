@@ -5,6 +5,13 @@ import Foundation
 enum ServiceStack: String, CaseIterable {
     case claude
     case codex
+
+    var proxy: ServiceKind {
+        switch self {
+        case .claude: .proxy
+        case .codex: .codexProxy
+        }
+    }
 }
 
 /// Which process a runtime manages. `proxy`, `server` and `admin` are claude's. `admin` is the

@@ -56,6 +56,16 @@ brings them up: claude's pair and codex's.
 
 "Manage services" in the gear menu turns spawning off and stops what the app started.
 
+"Claude proxy" and "GPT proxy" below it switch one proxy off. The choice is remembered and the
+server stays up, so the panel keeps its last reading. Clients pointed at a stopped proxy get
+connection errors. An adopted proxy cannot be switched off here.
+
+## Keeping the panel open
+
+The pin keeps the panel open when the pointer leaves and when another window is clicked. Clicking
+the notch itself pins too, and either one unpins. Esc also closes the panel while it has the
+keyboard, which it loses once another window is clicked.
+
 ## Launch at login
 
 `SMAppService.mainApp` first; a LaunchAgent at

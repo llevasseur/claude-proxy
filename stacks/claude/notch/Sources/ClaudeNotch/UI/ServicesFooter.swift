@@ -62,6 +62,7 @@ private struct ServicePill: View {
         case .running(adopted: true): (Theme.good, "\(name) running · external")
         case .starting: (Theme.warn, "\(name) starting")
         case .stopped: (Theme.faint, "\(name) stopped")
+        case .off: (Theme.faint, "\(name) switched off in the gear menu")
         case .unknown: (Theme.faint, "\(name) not checked yet")
         case let .failed(message): (Theme.bad, message)
         }
@@ -71,7 +72,7 @@ private struct ServicePill: View {
         HStack(spacing: 6) {
             Circle().fill(dot.0).frame(width: 6, height: 6)
             Text(name).foregroundStyle(Theme.text)
-            Text(":\(String(port))").foregroundStyle(Theme.muted)
+            Text(state == .off ? "off" : ":\(String(port))").foregroundStyle(Theme.muted)
         }
         .font(.system(size: 11, weight: .medium).monospacedDigit())
         .padding(.horizontal, 10)

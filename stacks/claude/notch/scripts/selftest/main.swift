@@ -65,6 +65,7 @@ func retire(_ supervisor: ServiceSupervisor) {
 func run() async {
     // UserDefaults is keyed by the binary's name, not HOME, so reset it first.
     UserDefaults.standard.removeObject(forKey: "managesServices")
+    UserDefaults.standard.removeObject(forKey: "proxiesOff")
     writeConfig(ports: true)
 
     // A. spawn, ready, one node per service
@@ -92,6 +93,20 @@ func run() async {
     let again = await waitFor(25) { a.proxy == .running(adopted: false) && a.server == .running(adopted: false) && a.codexServer == .running(adopted: false) }
     check(again, "B2 restart brings every service back: \(a.proxy) \(a.server) \(a.codexServer)")
 
+    // B3. codex's proxy switches off and on alone, and the choice survives restart and relaunch
+    a.setProxy(.codex, on: false)
+    check(nodes(18789) == 0 && a.codexProxy == .off, "B3 switching codex's proxy off stops it: \(a.codexProxy)")
+    check(nodes(18787) == 1 && nodes(18788) == 1 && nodes(18790) == 1, "B3 every other service keeps running")
+    a.restart()
+    _ = await waitFor(25) { a.proxy == .running(adopted: false) && a.server == .running(adopted: false) && a.codexServer == .running(adopted: false) }
+    // Longer than one 10 s tick, which must not bring it back.
+    try? await Task.sleep(for: .seconds(12))
+    check(nodes(18789) == 0 && a.codexProxy == .off, "B3 it stays off through a restart and a tick: \(a.codexProxy)")
+    check(ServiceSupervisor().proxiesOff == [.codex], "B3 a new supervisor remembers the choice")
+    a.setProxy(.codex, on: true)
+    let codexBack = await waitFor(20) { a.codexProxy == .running(adopted: false) }
+    check(codexBack && nodes(18789) == 1, "B3 switching it on starts it: \(a.codexProxy)")
+
     // C. stopOwned reaps the whole tree
     check(nodes(18787) == 1 && nodes(18788) == 1, "C  nodes alive before stop")
     a.stopOwned()
@@ -116,6 +131,22 @@ func run() async {
     check(nodes(18788) == 1, "D  adoption did not spawn a duplicate")
     b.stopOwned()
     check(nodes(18788) == 1 && nodes(18787) == 0, "D  stopOwned left the adopted server, stopped ours")
+
+    // D2. switching off an adopted proxy leaves it running, and reads off once it exits by itself
+    b.managesServices = false
+    let externalProxy = Process()
+    externalProxy.executableURL = external.executableURL
+    externalProxy.arguments = ["\(fakeDir)/fake-svc.js", "18789"]
+    try? externalProxy.run()
+    let proxyAdopted = await waitFor(20) { b.codexProxy == .running(adopted: true) }
+    b.setProxy(.codex, on: false)
+    try? await Task.sleep(for: .seconds(1))
+    check(proxyAdopted && nodes(18789) == 1 && b.codexProxy == .running(adopted: true), "D2 switching off leaves an adopted proxy running: \(b.codexProxy)")
+    externalProxy.terminate()
+    externalProxy.waitUntilExit()
+    let nowOff = await waitFor(15) { b.codexProxy == .off }
+    check(nowOff, "D2 once it exits, the proxy reads off: \(b.codexProxy)")
+    b.setProxy(.codex, on: true)
     retire(b)
     external.terminate()
     external.waitUntilExit()

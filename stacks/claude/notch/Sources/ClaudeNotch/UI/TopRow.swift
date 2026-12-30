@@ -44,7 +44,7 @@ struct TopRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(isPinned ? "Unpin (Esc)" : "Keep open")
+                .help(isPinned ? "Unpin" : "Keep open")
 
                 GearMenu(supervisor: supervisor)
             }
@@ -106,7 +106,7 @@ private struct GearMenu: View {
                 }
             ))
             if let supervisor {
-                ManageServicesToggle(supervisor: supervisor)
+                ServiceToggles(supervisor: supervisor)
                 Divider()
                 Button("Restart services") { supervisor.restart() }
                 Button("Show logs") { supervisor.revealLogs() }
@@ -129,10 +129,22 @@ private struct GearMenu: View {
     }
 }
 
-private struct ManageServicesToggle: View {
+private struct ServiceToggles: View {
     @ObservedObject var supervisor: ServiceSupervisor
 
     var body: some View {
         Toggle("Manage services", isOn: $supervisor.managesServices)
+        proxyToggle("Claude proxy", .claude)
+        proxyToggle("GPT proxy", .codex)
+    }
+
+    /// The app never stops a proxy it did not start, so an external one shows on and locked.
+    private func proxyToggle(_ title: String, _ stack: ServiceStack) -> some View {
+        let external = supervisor.proxyState(stack) == .running(adopted: true)
+        return Toggle(external ? "\(title) (running externally)" : title, isOn: Binding(
+            get: { external || !supervisor.proxiesOff.contains(stack) },
+            set: { supervisor.setProxy(stack, on: $0) }
+        ))
+        .disabled(external || !supervisor.managesServices)
     }
 }
