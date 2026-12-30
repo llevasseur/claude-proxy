@@ -11,8 +11,8 @@ scope: claude
 
 ## Summary
 
-The Overview opens with a meter per metered allowance — the rolling **5-hour** window, the
-**weekly** window, and, when it applies, the **weekly Fable** window — each carrying a
+The Overview opens with a meter per metered allowance — the rolling **5-hour** window when the
+account has one, the **weekly** window, and, when it applies, the **weekly Fable** window — each carrying a
 sentence saying whether the current rate is comfortable, close to the ceiling, or on track to
 run out early. The meters and the day's statistics both update while a session is running,
 over Server-Sent Events, so the page reflects requests as the proxy captures them.
@@ -20,6 +20,24 @@ over Server-Sent Events, so the page reflects requests as the proxy captures the
 The bar's colour tracks the *pace*, not the fill level: a bar can be nearly full and still be
 fine late in a window, while a modest bar early on can already be a problem. A faint extension
 of the bar marks the utilization the current rate projects to by reset.
+
+## An account with no 5-hour limit
+
+Verified Claude Ultra accounts have [no 5-hour limit](https://support.claude.com/en/articles/17728952-what-is-the-ultra-plan),
+only the weekly ones. When the last poll reports the weekly window and no 5-hour one, the 5-hour
+meter is left out. It is not estimated from history, and `USAGE_LIMIT_5H` does not bring it back,
+because either would show a limit that does not exist.
+
+- **It stays out when that poll goes stale.** An old percentage is wrong, but an absent limit is
+  still absent, so the meter does not come back while the proxy is down.
+- **The newest evidence wins.** 5-hour headers on a request captured after that poll bring the meter
+  back, and so does the next poll that reports the window. Headers captured before it are ignored.
+- **Unreadable is not absent.** A window that is reported, even at 0%, still shows. An entry with no
+  usable `percent`, an unknown kind in the `session` group, or a non-null top-level `five_hour`
+  leaves the estimate in place. So does a payload without the weekly window, or no poll at all.
+
+Missing 5-hour headers alone do not hide the meter. What Anthropic's headers look like on a
+verified account has not been observed, so only the poll is trusted to say the limit is gone.
 
 ## Four sources, in order of preference
 
@@ -306,7 +324,8 @@ requests were captured at all no estimated window is emitted, because a 0% meter
   minutes, stretched by `Retry-After`; a 401 pauses polling until `noteAuth` sees a different
   bearer.
 - `server/src/usage-live.ts` — reads that file, expires the percentages after five minutes, and
-  rolls stale reset instants forward into the current window.
+  rolls stale reset instants forward into the current window. It passes on when the last poll had no
+  5-hour window (`fiveHourAbsentAt`), which `liveUsageLacksFiveHour` in core decides.
 - `server/src/usage-history.ts` — `loadArchivedUsage` (the archived sidecars plus which days are
   retained) and `loadLearnedCeilings`, which reads 28 days of live plus archived sidecars and
   learns the fallback ceilings from them. Four weeks leaves room for three completed weekly

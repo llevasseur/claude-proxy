@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildUsageLimits, parseLiveUsage } from '../src/usage-limits.js';
+import { buildUsageLimits, liveUsageLacksFiveHour, parseLiveUsage } from '../src/usage-limits.js';
 
 const NOW = new Date('2026-07-30T18:00:00.000Z');
 
@@ -83,6 +83,34 @@ describe('parseLiveUsage', () => {
   it('drops an entry with no usable percent', () => {
     expect(parseLiveUsage([{ kind: 'five_hour', resets_at: inMin(5) }], NOW)).toEqual({});
     expect(parseLiveUsage('not a payload', NOW)).toEqual({});
+  });
+});
+
+describe('liveUsageLacksFiveHour', () => {
+  const weekly = { kind: 'weekly_all', group: 'weekly', percent: 7, resets_at: inMin(60 * 24) };
+
+  it('says so when only the weekly window is reported', () => {
+    expect(liveUsageLacksFiveHour({ five_hour: null, limits: [weekly] })).toBe(true);
+    expect(liveUsageLacksFiveHour({ limits: [weekly] })).toBe(true);
+    expect(liveUsageLacksFiveHour([weekly])).toBe(true);
+  });
+
+  it('does not when the window is reported, at 0% or unreadably', () => {
+    for (const entry of [
+      { kind: 'session', percent: 0 },
+      { kind: 'five_hour', percent: 0 },
+      { kind: 'session', percent: 'soon' },
+      { kind: 'renamed', group: 'session', percent: 3 },
+    ]) {
+      expect(liveUsageLacksFiveHour({ limits: [entry, weekly] })).toBe(false);
+    }
+    expect(liveUsageLacksFiveHour({ five_hour: { utilization: 0 }, limits: [weekly] })).toBe(false);
+  });
+
+  it('does not when nothing vouches for the payload', () => {
+    for (const raw of [null, 'junk', {}, { limits: [] }, { five_hour: null, limits: [{ kind: 'weekly_all' }] }]) {
+      expect(liveUsageLacksFiveHour(raw)).toBe(false);
+    }
   });
 });
 

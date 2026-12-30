@@ -480,6 +480,7 @@ export async function buildUsage(
       retainedDays: [...retainedDays],
       live: liveUsage.live,
       anchors: liveUsage.anchors,
+      fiveHourAbsentAt: liveUsage.fiveHourAbsentAt,
       now,
     }),
     meta: { files: sidecars.length, parseErrors: live.parseErrors + archived.parseErrors },
