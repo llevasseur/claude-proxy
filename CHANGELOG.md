@@ -27,7 +27,7 @@ This project has not cut a release yet, so everything below sits under
 
 ### Fixed
 
-- **Switching a proxy off in Claude Notch's gear menu now hides that provider.** Its tab leaves the open panel and the closed notch stops showing its percent. Both come back when the proxy is switched on. Run `pnpm notch:install` to get it.
+- **Switching a proxy off in Claude Notch's gear menu now hides that provider.** Its tab leaves the open panel and the closed notch stops showing its percent. Both come back when the proxy is switched on. The gear menu also gains "Open dashboard", which was only on the Claude tab. Run `pnpm notch:install` to get it.
 - **Claude Notch's pin and gear buttons respond to clicks.** The panel sat below the menu bar, which took every click on its top row. Run `pnpm notch:install` to get it.
 - **The 5-hour meter goes away when your Claude plan has no 5-hour limit.** Verified Claude Ultra accounts only have weekly limits, but the dashboard, Claude Notch and the iPhone widget would have kept showing a 5-hour meter estimated from past usage. All three now drop the meter once Anthropic stops reporting that window, and bring it back if Anthropic reports it again.
 - **Pinning Claude Notch now keeps it open when you click another window.** An outside click used to close and unpin it.

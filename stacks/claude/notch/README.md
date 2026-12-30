@@ -76,7 +76,7 @@ passed, as `CODEX_PROXY_PORT` and `CODEX_SERVER_PORT`, so they win over the root
   `codex-server`), each in its own process group so quitting stops `pnpm` and the `node` under it.
 - An exited service is restarted after a growing delay. After 5 quick failures it shows the
   last log line and stops retrying until you restart services from the menu.
-- "Dashboard" opens `http://localhost:5173/`, starting `pnpm admin` first if nothing answers.
+- "Open dashboard", on the Claude tab and in the gear menu, opens `http://localhost:5173/`, starting `pnpm admin` first if nothing answers.
 - "Manage services" off stops what the app started and stops it starting anything.
 - "Claude proxy" and "GPT proxy" in the gear menu switch one proxy off and on. The choice is
   remembered and the server stays up. That provider's tab goes away and the collapsed notch ignores

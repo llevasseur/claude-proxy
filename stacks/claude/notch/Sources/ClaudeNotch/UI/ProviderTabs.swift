@@ -13,6 +13,8 @@ struct ProviderTabs: View {
             ForEach(panels, id: \.provider) { panel in
                 let selected = panel.provider == selection
                 Button {
+                    // This tab may be standing in for a hidden one, which stays the remembered choice.
+                    guard !selected else { return }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { selection = panel.provider }
                 } label: {
                     HStack(spacing: 6) {

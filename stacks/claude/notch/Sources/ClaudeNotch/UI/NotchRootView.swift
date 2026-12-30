@@ -272,7 +272,7 @@ struct ExpandedContent: View {
             if let data {
                 usage(data)
             } else {
-                Text("Every proxy is switched off. Turn one on in the gear menu to see its usage.")
+                Text("Every proxy is switched off. To see usage, turn one on in the gear menu, with Manage services on.")
                     .font(Theme.small)
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)

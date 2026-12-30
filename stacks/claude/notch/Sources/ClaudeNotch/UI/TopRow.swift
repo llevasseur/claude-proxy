@@ -110,6 +110,7 @@ private struct GearMenu: View {
             if let supervisor {
                 ServiceToggles(supervisor: supervisor)
                 Divider()
+                Button("Open dashboard") { supervisor.openDashboard() }
                 Button("Restart services") { supervisor.restart() }
                 Button("Show logs") { supervisor.revealLogs() }
             }

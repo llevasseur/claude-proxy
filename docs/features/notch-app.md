@@ -63,6 +63,7 @@ cannot be switched off here.
 A provider whose proxy is switched off has no tab, and the collapsed notch ignores it. Switching
 the proxy on brings both back, and reopens that tab if it was the last one used. With both off, the
 collapsed notch shows no reading, and the open panel only says to turn a proxy on in the gear menu.
+"Open dashboard" is in the gear menu too, so it stays reachable without the Claude tab.
 
 ## Keeping the panel open
 
