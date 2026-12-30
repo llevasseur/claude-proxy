@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "NotchCore", path: "Sources/NotchCore"),
         .executableTarget(name: "ClaudeNotch", dependencies: ["NotchCore"], path: "Sources/ClaudeNotch"),
         .testTarget(name: "NotchCoreTests", dependencies: ["NotchCore"], path: "Tests/NotchCoreTests"),
+        .testTarget(name: "ClaudeNotchTests", dependencies: ["ClaudeNotch"], path: "Tests/ClaudeNotchTests"),
     ],
     swiftLanguageModes: [.v5]
 )
