@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The fuel dials, shared by Claude Notch and the iPhone app in `../ios`.
+// The fuel dials, shared by Claude Notch and the iPhone and Apple Watch apps in `../ios`.
 
 /// The colours of a dial's own parts. Pace colours come from `Tone`.
 public struct DialColors: Sendable {
@@ -175,6 +175,7 @@ public struct FuelDial: View {
     let low: Bool
     let tone: Color
     let colors: DialColors
+    let marksScale: CGFloat
     let isOpen: Bool
     let index: Int
     let parkDelay: TimeInterval
@@ -190,29 +191,33 @@ public struct FuelDial: View {
     /// `parkDelay` is how long after closing the needle drops back to E: long enough for the
     /// notch's content to fade first.
     public init(
-        left: Double, projectedLeft: Double?, low: Bool, tone: Color, colors: DialColors = .notch, isOpen: Bool,
-        index: Int, parkDelay: TimeInterval = 0.25
+        left: Double, projectedLeft: Double?, low: Bool, tone: Color, colors: DialColors = .notch,
+        marksScale: CGFloat = 1, isOpen: Bool, index: Int, parkDelay: TimeInterval = 0.25
     ) {
         self.left = left
         self.projectedLeft = projectedLeft
         self.low = low
         self.tone = tone
         self.colors = colors
+        self.marksScale = marksScale
         self.isOpen = isOpen
         self.index = index
         self.parkDelay = parkDelay
     }
 
     public var body: some View {
-        DialFace(left: left, projectedLeft: projectedLeft, low: low, tone: tone, colors: colors, needle: shown)
-            .onAppear { if isOpen { ignite() } }
-            .onChange(of: isOpen) { _, open in
-                if open { ignite() } else { park() }
-            }
-            .onChange(of: left) { _, value in
-                guard isOpen else { return }
-                withAnimation(reduceMotion ? nil : Self.motion) { shown = value }
-            }
+        DialFace(
+            left: left, projectedLeft: projectedLeft, low: low, tone: tone, colors: colors, marksScale: marksScale,
+            needle: shown
+        )
+        .onAppear { if isOpen { ignite() } }
+        .onChange(of: isOpen) { _, open in
+            if open { ignite() } else { park() }
+        }
+        .onChange(of: left) { _, value in
+            guard isOpen else { return }
+            withAnimation(reduceMotion ? nil : Self.motion) { shown = value }
+        }
     }
 
     private func ignite() {

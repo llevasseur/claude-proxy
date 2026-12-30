@@ -1,8 +1,9 @@
-# Claude Usage for iPhone
+# Claude Usage for iPhone and Apple Watch
 
-A small iPhone app, its widgets and a Control Center button. They show what
+A small iPhone app, its widgets and a Control Center button, and an
+[Apple Watch app](#the-apple-watch-app) with a Smart Stack widget. They show what
 [Claude Notch](../notch/README.md) shows for Claude: the 5-hour, weekly and Fable fuel gauges, plus
-today's and the last seven days' cost. As in Notch, every percentage is what you have **left**. The
+today's and the last seven days' cost, which the watch leaves out. As in Notch, every percentage is what you have **left**. The
 app is where you set the server's address and see the current reading. The rest comes with it.
 
 It reads `GET /api/usage` and `GET /api/trends?days=7` from claude's server and changes nothing
@@ -138,7 +139,81 @@ number when you open Control Center. The app asks when you open it, and so do th
 refreshes them, so the button, needle included, can lag behind. With no saved reading it says
 "No reading yet".
 
+## The Apple Watch app
+
+It shows three of Notch's dials: 5-hour, weekly and Fable, each with its percent left. There is an
+app and a widget for the Smart Stack, the list of widgets under the watch face. The watch face
+itself needs no change. It needs watchOS 26 or newer.
+
+**It has only been tried in the watchOS 27.3 Simulator, on 40 mm and 46 mm watches.** It has not
+been on a real watch or on watchOS 26. The iPhone sending readings to the watch has not been tried
+at all, because the iOS 27.3 Simulator is missing the part of iOS that does it.
+
+### Put it on your watch
+
+The watch app is inside the iPhone app, so the steps in
+["Put it on your iPhone"](#put-it-on-your-iphone) install both. Keep the watch near the iPhone, on
+your wrist or charger, and unlocked.
+
+1. **Turn on Developer Mode on the watch:** **Settings**, **Privacy & Security**, **Developer
+   Mode**. The watch restarts. The switch appears once the iPhone has been connected to Xcode with
+   the watch nearby.
+2. **Run the iPhone app** from Xcode with the **ClaudeUsage** scheme and your iPhone selected.
+3. **If the app is not on the watch after a few minutes,** open the **Watch** app on the iPhone,
+   scroll to **Available Apps** and tap **Install** beside Claude Usage. If that fails, pick the
+   **ClaudeUsageWatch** scheme and your watch at the top of Xcode and press ▶.
+4. **Open the iPhone app once** with the server's address saved. That sends the address to the watch.
+5. **Open Claude Usage on the watch.**
+
+To add the widget, turn the Digital Crown up from the watch face, scroll to **Edit** at the bottom
+and tap it. Tap **+**, pick **Claude Usage**, tap the widget, then tap the check mark. If there is
+no **Edit** button, hold down on a widget instead. Tapping the widget opens the app.
+
+### Where the number comes from
+
+The watch asks the Mac first, at the address saved in the iPhone app. If the Mac does not answer
+within 8 seconds, the watch asks the iPhone to read the server and shows what the iPhone sends. The
+last line of the watch app says which one you are looking at:
+
+| Last line | Meaning |
+|---|---|
+| Direct from your Mac | the watch reached the Mac by itself |
+| Sent by your iPhone | the watch could not reach the Mac, and this is the iPhone's reading |
+| Saved, from your Mac | neither answered, and this is the watch's own last reading |
+| Open the iPhone app | the iPhone has not sent an address yet |
+
+Nobody has checked whether a watch can reach the Mac through Tailscale on the iPhone. If you only
+ever see "Sent by your iPhone", it cannot.
+
+### How old the number can be
+
+The time under the dials is when the Mac was read. The widget shows it for an old reading and for
+any reading from the iPhone.
+
+- **The app** reads again every time you open it or raise your wrist to it.
+- **The widget** asks watchOS for a new reading every 15 minutes. watchOS decides, and an hour or
+  more is normal. The widget can only ask the Mac. It cannot ask the iPhone.
+- **The iPhone** sends a reading when you open the iPhone app, when the watch app asks, and when
+  iOS runs the app in the background. The app asks for that every 15 minutes, but iOS may take
+  hours, or never do it if you rarely open the app or swipe it closed.
+
+So if the direct route does not work, the widget can be hours behind. Opening the watch app updates
+it. Opening the iPhone app only sends a reading, which watchOS hands over when it chooses.
+
+**A dial with no needle and no color means the number is old.** That happens when:
+
+- a direct reading is an hour old, or the next request to the Mac failed and the iPhone has sent
+  nothing newer
+- an iPhone reading is 15 minutes old, or the iPhone's own request to the Mac failed
+- you open the app and nothing has answered yet
+
+An orange `as of <time>` says when it was read, with the date if that was another day. With nothing
+saved there is no number and no time. If the server sends no 5-hour window, the big dial says
+"No 5h reading" and the other two still work.
+
 ## When the server does not answer
+
+This is about the iPhone. The watch's rules are [above](#how-old-the-number-can-be).
 
 Each answer is saved on the phone. If a request fails, the widgets draw the saved reading and say
 when it was read:
@@ -177,20 +252,20 @@ above the dials.
   an hour. Opening the app refreshes them at once.
 - **The Mac must be awake and running claude's server, and Tailscale connected on the phone.**
   Otherwise you see the last reading.
-- **Use an `https://` address on the phone.** iOS blocks plain `http://` to named servers. It
-  allows `http://127.0.0.1`, which is why the Simulator works and the app needs no security
+- **Use an `https://` address on the phone.** iOS and watchOS block plain `http://` to named
+  servers. They allow `http://127.0.0.1`, which is why the Simulator works and the app needs no security
   exception (App Transport Security).
 
 ## Build and test from Terminal
 
-Run these from the repository root. `pnpm verify` and CI do not build or test this app.
+Run these from the repository root. `pnpm verify` and CI do not build or test these apps.
 
     xcodebuild test \
       -project stacks/claude/ios/ClaudeUsage.xcodeproj -scheme ClaudeUsage \
       -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
       -derivedDataPath stacks/claude/ios/build
 
-That builds the app and the widgets, then runs the tests. To build only, replace `test` with
+That builds the iPhone app with the watch app inside it, then runs the iPhone tests. To build only, replace `test` with
 `build`. The app then is at
 `stacks/claude/ios/build/Build/Products/Debug-iphonesimulator/ClaudeUsage.app`. To check that it
 compiles for a real iPhone without signing it:
@@ -200,7 +275,15 @@ compiles for a real iPhone without signing it:
       -configuration Release -destination 'generic/platform=iOS' \
       -derivedDataPath stacks/claude/ios/build CODE_SIGNING_ALLOWED=NO
 
-The app shares Notch's `NotchCore` code, so after changing that, run Notch's tests too:
+The watch app is then in `ClaudeUsage.app/Watch/` under
+`stacks/claude/ios/build/Build/Products/Release-iphoneos/`. To run the watch's own tests:
+
+    xcodebuild test \
+      -project stacks/claude/ios/ClaudeUsage.xcodeproj -scheme ClaudeUsageWatch \
+      -destination 'platform=watchOS Simulator,name=Apple Watch SE 3 (40mm)' \
+      -derivedDataPath stacks/claude/ios/build
+
+The apps share Notch's `NotchCore` code, so after changing that, run Notch's tests too:
 
     swift test --package-path stacks/claude/notch
 
@@ -224,11 +307,16 @@ tests and show up blank.
 |---|---|
 | `App/` | the app's one screen |
 | `Widget/` | the widgets, their layouts and the Control Center button |
-| `Shared/` | code both use: loading, saving, the dial rows, and the wording of each size |
+| `Watch/` | the watch app: its screen, and the order it asks for a reading in |
+| `WatchWidget/` | the Smart Stack widget |
+| `Shared/` | code the iPhone app and widgets use: loading, saving, wording, and what goes to the watch |
+| `WatchShared/` | code the watch app and its widget use: choosing the reading, its wording, the dial |
 | `Tests/` | tests of `Shared/`, against Notch's sample server answers |
+| `WatchTests/` | tests of `WatchShared/`, against the same answers |
 | `scripts/` | the script that draws the button's dial |
-| `Config/` | the app's ID, and the settings that let the app and widgets share saved data |
+| `Config/` | the app's ID, and the settings that let each app share saved data with its widgets |
 
 The dials, percent-left sums, server client, data models, cost sums, day keys and number formats
 come from [`../notch/Sources/NotchCore`](../notch/Sources/NotchCore). A new Swift file in one of
-these folders joins the project by itself.
+these folders joins the project by itself. One in `Shared/` joins the watch app too, so leave it out
+of the three watch targets in Xcode if it uses something only iOS has.

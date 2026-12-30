@@ -111,10 +111,12 @@ struct ContentView: View {
         address = url.absoluteString
         addressProblem = nil
         isEditing = false
+        // Before asking the server, which can take ten seconds: the watch can use the address now.
+        WatchLink.shared.send(readings.asSaved)
         Task { await refresh() }
     }
 
-    /// Read the server for this screen, then have iOS redraw the widgets and the control.
+    /// Read the server for this screen, then update the watch, the widgets and the control.
     private func refresh() async {
         guard let store = ReadingStore.shared else {
             problem = "This build has no shared storage. Check the App Groups capability."
@@ -126,6 +128,7 @@ struct ContentView: View {
         problem = result.error
         readAt = Date()
         isLoading = false
+        WatchLink.shared.send(readings)
         WidgetCenter.shared.reloadAllTimelines()
         if #available(iOS 18, *) { ControlCenter.shared.reloadAllControls() }
     }

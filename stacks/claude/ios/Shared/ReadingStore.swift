@@ -1,9 +1,9 @@
 import Foundation
 import NotchCore
 
-/// The storage the app and the widget share (an "app group"): the server's address and the last
-/// reading. Usage and cost are separate files, so a widget that got only one answer never
-/// overwrites the other with an older copy.
+/// The storage an app and its widget share (an "app group"): the server's address and the last
+/// reading. The iPhone and the watch each have their own. Usage and cost are separate files, so a
+/// widget that got only one answer never overwrites the other with an older copy.
 struct ReadingStore: Sendable {
     let folder: URL
 
@@ -15,12 +15,12 @@ struct ReadingStore: Sendable {
         return ReadingStore(folder: folder)
     }
 
-    private func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
+    func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
         guard let data = try? Data(contentsOf: folder.appendingPathComponent(name)) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    private func write(_ value: some Encodable, _ name: String) throws {
+    func write(_ value: some Encodable, _ name: String) throws {
         try JSONEncoder().encode(value).write(to: folder.appendingPathComponent(name), options: .atomic)
     }
 
@@ -49,6 +49,17 @@ struct ReadingStore: Sendable {
         if !readings.usageFailed { try? write(readings.usage, "usage.json") }
         if !readings.trendsFailed { try? write(readings.trends, "trends.json") }
         return (readings, Self.message(usage) ?? Self.message(trends))
+    }
+
+    /// Ask for usage alone: all the watch shows, and a quicker answer when it is waiting.
+    func loadUsage(from api: NotchAPI?, now: () -> Date = { Date() }) async -> (readings: Readings, error: String?) {
+        guard let api else {
+            return (.resolve(usage: nil, trends: nil, saved: saved, now: now()), "Set the server's address first")
+        }
+        let answer = await Self.result { try await api.usage() }
+        let readings = Readings.resolve(usage: try? answer.get(), trends: nil, saved: saved, now: now())
+        if !readings.usageFailed { try? write(readings.usage, "usage.json") }
+        return (readings, Self.message(answer))
     }
 
     /// Load from the saved address. Ten seconds each, like the Scriptable widget.

@@ -26,9 +26,10 @@ One pnpm workspace holding four stacks. The first three were separate repositori
   or tests it. Use `pnpm notch:build` and
   `swift test --package-path stacks/claude/notch`. See
   [its README](stacks/claude/notch/README.md).
-- **`stacks/claude/ios` is an Xcode project, the native iPhone app and widgets**, and neither
-  `verify` nor CI builds it. It shares Notch's `NotchCore`, so a change there needs both test
-  runs. Commands are in [its README](stacks/claude/ios/README.md).
+- **`stacks/claude/ios` is an Xcode project, the native iPhone and Apple Watch apps and their
+  widgets**, and neither `verify` nor CI builds it. It shares Notch's `NotchCore`, so a change
+  there needs the Notch, iPhone and watch tests. Commands are in
+  [its README](stacks/claude/ios/README.md).
 - `docs/` is an OKF bundle: features, specs, ADRs, roadmap and wayfinder campaigns. Query it with
   `okq` before re-deriving a decision from source. `okq` does not index `docs/history/`, the
   commit maps from the absorbed repositories.

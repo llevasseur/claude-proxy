@@ -3,10 +3,11 @@ import PackageDescription
 
 // The Mac app is built with SwiftPM alone, so the Command Line Tools are enough: there is no
 // .xcodeproj here, and `scripts/build-app.sh` assembles the .app bundle by hand.
-// iOS is listed for NotchCore only, which the iPhone app in `../ios` shares.
+// iOS and watchOS are listed for NotchCore only, which the iPhone and Apple Watch apps in
+// `../ios` share.
 let package = Package(
     name: "ClaudeNotch",
-    platforms: [.macOS(.v14), .iOS(.v17)],
+    platforms: [.macOS(.v14), .iOS(.v17), .watchOS(.v10)],
     products: [
         .library(name: "NotchCore", targets: ["NotchCore"]),
         .executable(name: "ClaudeNotch", targets: ["ClaudeNotch"]),

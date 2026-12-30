@@ -39,7 +39,8 @@ field picks the provider, and each provider has its own saved reading for when t
 answer. It shows percent used, not percent left, so a window that has reset reads 0%.
 
 The [native iPhone app](../../stacks/claude/ios/README.md) and its widgets show Claude only. They
-draw Notch's own dials, from `NotchCore`, and show percent left as Notch does.
+draw Notch's own dials, from `NotchCore`, and show percent left as Notch does. An Apple Watch app and
+its Smart Stack widget come inside it and show the same three dials, without cost.
 
 ## Service supervision
 

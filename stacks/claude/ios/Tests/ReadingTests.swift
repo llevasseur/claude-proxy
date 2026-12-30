@@ -270,3 +270,72 @@ private struct FakeServer: NotchAPI {
         }
     }
 }
+
+@Suite struct SendingToTheWatch {
+    /// Through the dictionary WatchConnectivity carries, which must hold only simple values.
+    private func delivered(_ state: PhoneState) throws -> PhoneState? {
+        let message = state.message
+        #expect(PropertyListSerialization.propertyList(message, isValidFor: .binary))
+        return PhoneState(message: message)
+    }
+
+    @Test func carriesTheAddressAndAFreshReading() throws {
+        let fresh = Readings.resolve(
+            usage: try SampleReadings.usage(), trends: try SampleReadings.trends(), saved: .empty, now: at(12, 15, 42))
+        let state = PhoneState(address: "https://mac.example.ts.net:8443", readings: fresh, sentAt: at())
+        let arrived = try #require(try delivered(state))
+        #expect(arrived == state)
+        #expect(arrived.address == "https://mac.example.ts.net:8443")
+        #expect(arrived.usage == fresh.usage)
+        #expect(arrived.usage?.at == at(12, 15, 42))
+        #expect(!arrived.usageFailed)
+    }
+
+    @Test func costsStayOnThePhone() throws {
+        let state = PhoneState(address: nil, readings: try saved(usage: at(), trends: at()), sentAt: at())
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any]
+        #expect(Set(try #require(json).keys) == ["usage", "usageFailed", "sentAt"])
+    }
+
+    @Test func aFailedRequestSendsTheSavedReadingWithItsOwnTime() throws {
+        let stale = Readings.resolve(
+            usage: nil, trends: nil, saved: try saved(usage: at(11, 15, 42), trends: at()), now: at())
+        let arrived = try delivered(PhoneState(address: "http://127.0.0.1:8788", readings: stale, sentAt: at()))
+        #expect(arrived?.usageFailed == true)
+        #expect(arrived?.usage?.at == at(11, 15, 42))
+    }
+
+    @Test func nothingSavedStillSendsTheAddress() throws {
+        let state = PhoneState(address: "http://127.0.0.1:8788", readings: Readings.empty.asSaved, sentAt: at())
+        #expect(try delivered(state)?.address == "http://127.0.0.1:8788")
+        #expect(try delivered(state)?.usage == nil)
+    }
+
+    @Test func otherMessagesAreNotMistakenForAState() {
+        #expect(PhoneState(message: [:]) == nil)
+        #expect(PhoneState(message: PhoneState.request) == nil)
+        #expect(PhoneState(message: ["phoneState": Data("{}".utf8)]) == nil)
+        #expect(PhoneState.isRequest(PhoneState.request))
+        #expect(!PhoneState.isRequest([:]))
+    }
+}
+
+@Suite struct ReadingForTheWatch {
+    @Test func usageAloneIsSavedAndLeavesTheCostsAlone() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = ReadingStore(folder: folder)
+        let up = FakeServer(usageAnswer: try SampleReadings.usage(), trendsAnswer: try SampleReadings.trends())
+        _ = await store.load(from: up, now: { at(12, 14, 10) })
+
+        let answered = await store.loadUsage(from: FakeServer(usageAnswer: try SampleReadings.usage()), now: { at() })
+        #expect(!answered.readings.usageFailed)
+        #expect(store.saved.usage?.at == at())
+        #expect(store.saved.trends?.at == at(12, 14, 10))
+
+        let failed = await store.loadUsage(from: FakeServer(), now: { at(12, 19) })
+        #expect(failed.error == "Server unreachable")
+        #expect(failed.readings.usageStaleSince == at())
+    }
+}
