@@ -20,8 +20,8 @@ import {
 const runtimeRequire = createRequire(import.meta.url);
 const { DatabaseSync } = runtimeRequire('node:sqlite') as typeof import('node:sqlite');
 
-const SCHEMA_VERSION = 4;
-const MIGRATION = readFileSync(new URL('../migrations/004-gpt-6-reprice.sql', import.meta.url), 'utf8');
+const SCHEMA_VERSION = 3;
+const MIGRATION = readFileSync(new URL('../migrations/003-car-reprice.sql', import.meta.url), 'utf8');
 
 interface VersionRow {
   readonly user_version: number;
@@ -68,13 +68,13 @@ interface RecordRow {
   readonly output_tokens: number;
   readonly reasoning_output_tokens: number;
   readonly total_tokens: number;
-  readonly cost_amount_usd: string | null;
-  readonly cost_catalogue_version: string | null;
-  readonly cost_unavailable_reason: string | null;
   readonly sidecar_json: string;
 }
 
 function historyRecordFromRow(row: RecordRow): HistoryRecord {
+  // Priced now, not from the cost columns: those keep `unknown-model` for a model priced since.
+  // SAFETY: only `ingest` writes this column, from a parsed sidecar.
+  const { cost, costUnavailableReason } = effectiveSidecar(JSON.parse(row.sidecar_json) as SanitizedAuditSidecarV1);
   return Object.freeze({
     recordId: row.record_id,
     timestamp: row.timestamp,
@@ -87,16 +87,8 @@ function historyRecordFromRow(row: RecordRow): HistoryRecord {
     outputTokens: row.output_tokens,
     reasoningOutputTokens: row.reasoning_output_tokens,
     totalTokens: row.total_tokens,
-    cost:
-      row.cost_amount_usd === null
-        ? null
-        : Object.freeze({
-            currency: 'USD' as const,
-            amountUsd: row.cost_amount_usd,
-            catalogueVersion: row.cost_catalogue_version ?? 'unknown',
-          }),
-    costUnavailableReason:
-      row.cost_unavailable_reason === null ? null : (JSON.parse(row.cost_unavailable_reason) as CostUnavailableReason),
+    cost,
+    costUnavailableReason,
   });
 }
 
@@ -231,7 +223,7 @@ export class UsageDatabase {
         .prepare(
           `SELECT record_id, event_timestamp AS timestamp, model, endpoint, response_status, request_id,
                   input_tokens, cached_input_tokens, output_tokens, reasoning_output_tokens, total_tokens,
-                  cost_amount_usd, cost_catalogue_version, cost_unavailable_reason, sidecar_json
+                  sidecar_json
            FROM usage_records
            ORDER BY event_timestamp DESC, record_id ASC`,
         )

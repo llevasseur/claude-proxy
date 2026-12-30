@@ -29,7 +29,8 @@ and never alter an exchange already in flight.
 
 Each completed recognized response with valid final usage creates one schema-v1 sidecar. A sidecar contains only a
 record ID, completion timestamp, model, request pathname, response status, upstream request ID, normalized usage,
-complete or unavailable cost, and the subscription limits. `rateLimit` holds the plan and, per window, the percentage
+complete or unavailable cost, and the subscription limits. `rateLimit` holds the plan, when the headers
+arrived (`observedAt`) and, per window, the percentage
 used, length and reset time from the `x-codex-*` response headers, or null when a response carried none. A refused
 request (status 400 or above) that carries those headers is recorded too, with zero usage and the requested model, so a
 429 still updates the limits. Writes use a same-directory hidden `*.tmp` file, flush and close it, and atomically rename it to an immutable `*.audit.json` name. Readers ignore every non-final filename.

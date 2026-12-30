@@ -83,11 +83,11 @@ describe('Car view schema v2', () => {
     first.close();
 
     const corruptor = new DatabaseSync(path);
-    corruptor.exec('PRAGMA user_version = 5');
+    corruptor.exec('PRAGMA user_version = 4');
     corruptor.close();
 
     const second = new UsageDatabase(path);
-    expect(second.schemaVersion).toBe(4);
+    expect(second.schemaVersion).toBe(3);
     expect(second.diagnostics().recordCount).toBe(0);
     second.ingest('a.audit.json', sidecar('a'), new Date());
     second.ingest('b.audit.json', sidecar('b'), new Date());
@@ -125,7 +125,7 @@ describe('Car view schema v2', () => {
     const health = (await fetch(`${origin}/api/health`).then((response) => response.json())) as {
       database: { schemaVersion: number; journalMode: string; recordCount: number };
     };
-    expect(health.database).toMatchObject({ schemaVersion: 4, journalMode: 'wal', recordCount: 2 });
+    expect(health.database).toMatchObject({ schemaVersion: 3, journalMode: 'wal', recordCount: 2 });
 
     const history = (await fetch(`${origin}/api/history`).then((response) => response.json())) as HistoryResponse;
     expect(history.total).toBe(2);

@@ -1,6 +1,7 @@
 import { rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { resolveCalendarRange } from '@agent-proxy/codex-core';
 import { afterEach, describe, expect, test } from 'vitest';
 import { UsageDatabase } from '../src/database.ts';
 import { SidecarIngestor } from '../src/ingest.ts';
@@ -49,6 +50,19 @@ describe('sidecar ingestion', () => {
     other.exec('ROLLBACK');
     other.close();
     expect(await ingestor.reconcile()).toMatchObject({ changed: true, accepted: 1, rejected: 0 });
+    database.close();
+  });
+
+  test('history prices a row stored before its model had a price', async () => {
+    const { databasePath, database } = await setup();
+    const now = new Date('2026-08-19T18:00:00.000Z');
+    const stored = sidecar('early', '2026-08-19T17:00:00.000Z', { unavailable: true, model: 'gpt-6-sol' });
+    database.ingest('early.audit.json', stored, now);
+    const raw = new DatabaseSync(databasePath);
+    raw.exec("UPDATE usage_records SET cost_amount_usd = NULL, cost_unavailable_reason = '{}'");
+    raw.close();
+    const page = database.history(resolveCalendarRange(null, null, now), [], 10, 0);
+    expect(page.records[0]).toMatchObject({ cost: { amountUsd: '0.000060' }, costUnavailableReason: null });
     database.close();
   });
 
