@@ -193,10 +193,14 @@ const CACHE_PATH = '/documents/claude-widget-cache.json';
  * Run the whole widget script once, as iOS would, and return the widget it set.
  *
  * `responses` maps a route (`/api/usage`, `/api/trends`) to its JSON; a route left out fails
- * the way an unreachable Mac does. `cache` is the saved reading, or null for none.
+ * the way an unreachable Mac does. `cache` is Claude's saved reading, or null for none.
+ * `parameter` is the widget's Parameter field. Pass `files` (path to text) to seed or read the
+ * documents folder, and `requests` to collect the URLs asked for.
  */
-export async function drawWidget(source, { family, now, responses = {}, cache = null }) {
-  const files = new Map();
+export async function drawWidget(
+  source,
+  { family, now, responses = {}, cache = null, parameter = null, files = new Map(), requests = [] },
+) {
   if (cache) files.set(CACHE_PATH, JSON.stringify(cache));
   const shown = [];
   let completed = 0;
@@ -215,6 +219,7 @@ export async function drawWidget(source, { family, now, responses = {}, cache = 
       Object.seal(this);
     }
     async loadJSON() {
+      requests.push(this.url);
       const body = responses[new URL(this.url).pathname];
       if (!body) throw new Error('The request timed out.');
       this.response = { statusCode: 200 };
@@ -248,7 +253,7 @@ export async function drawWidget(source, { family, now, responses = {}, cache = 
       },
     },
     Size,
-    args: { widgetParameter: null },
+    args: { widgetParameter: parameter },
     config: { widgetFamily: family, runsInWidget: true },
   });
   // Strict mode is what makes a write to an unknown property of a sealed object throw.
