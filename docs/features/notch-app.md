@@ -63,9 +63,10 @@ brings them up: claude's pair and codex's.
 server stays up. Clients pointed at a stopped proxy get connection errors. An adopted proxy
 cannot be switched off here.
 
-With the GPT proxy off, the panel keeps the last GPT reading and shows its age. With the Claude
-proxy off, nothing polls Anthropic. After five minutes Claude's server drops the last percentages,
-and the gauges show estimates from captured requests instead.
+A provider whose proxy is switched off has no tab, and the collapsed notch ignores it. Switching
+the proxy on brings both back, and reopens that tab if it was the last one used. With both off, the
+collapsed notch shows no reading, and the open panel only says to turn a proxy on in the gear menu.
+"Open dashboard" is in the gear menu too, so it stays reachable without the Claude tab.
 
 ## Keeping the panel open
 
