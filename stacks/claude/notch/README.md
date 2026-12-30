@@ -29,6 +29,35 @@ Other commands: `pnpm notch:build` (the `.app` in `stacks/claude/notch/.build/` 
 switched off), and
 `bash stacks/claude/notch/scripts/supervisor-selftest.sh` (see Testing).
 
+### Reinstall after a pull
+
+Off by default. In the main checkout, in a shell where `node` and `pnpm` work:
+
+    pnpm notch:auto-install        # turn it on
+    pnpm notch:auto-install:off    # turn it off
+
+A `git pull` on `main` that changes `stacks/claude/notch` then runs `pnpm notch:install` in the
+background. The pull does not wait for it, and a failed install does not fail the pull. Output goes
+to `~/Library/Logs/ClaudeNotch/auto-install.log`.
+
+**Each install restarts the app and the proxies and servers it started, so the Claude proxy is down
+for about 2 to 3 seconds.** It does not wait for the proxy to be idle, so a request in progress is
+cut off. If the build fails, the running app is left alone, because `install.sh` builds before it
+quits the app. The hook does not retry. Run `pnpm notch:install` yourself, or let the next pull that
+changes the app do it.
+
+- It skips other branches, worktrees, and a Mac without `~/Applications/Claude Notch.app`, so
+  `pnpm notch:uninstall` is not undone by the next pull.
+- It runs one install at a time. Pulls that arrive during an install share one more after it. A
+  `pnpm notch:install` you run by hand does not take that lock.
+- It is a `post-merge` hook in `.git/hooks`, so a local `git merge` into `main` sets it off too. A
+  pull that has to rebase local commits does not, because git runs no `post-merge` hook then.
+- Turning it on changes nothing if a `post-merge` hook already exists or `core.hooksPath` is set.
+- The hook keeps the PATH of the shell that turned it on, so it works from a shell with a bare one.
+  Turn it on again after moving `node` or `pnpm`.
+- macOS may ask whether the app that ran the pull can control Claude Notch. Until you allow it, the
+  install cannot quit the running app and stops there.
+
 ## Uninstall
 
     pnpm notch:uninstall
@@ -44,6 +73,7 @@ logs stay, and the script prints where they are.
 | Config | `~/Library/Application Support/ClaudeNotch/config.json` |
 | Logs | `~/Library/Logs/ClaudeNotch/{proxy,server,admin,codex-proxy,codex-server}.log` |
 | App lifecycle | `~/Library/Logs/ClaudeNotch/lifecycle.log` |
+| Reinstalls after a pull | `~/Library/Logs/ClaudeNotch/auto-install.log` |
 | LaunchAgent fallback | `~/Library/LaunchAgents/dev.claude-proxy.notch.plist` |
 
 `config.json` keys: `repoRoot` (the main checkout, never a worktree), `path` (the PATH given
@@ -138,3 +168,6 @@ If the app is force-quit, its services can keep running. The next launch adopts 
 `scripts/supervisor-selftest.sh` runs the supervisor against a fake repo, a fake `pnpm` and
 ports 18787 to 18790 under a scratch HOME: spawn, restart, switching a proxy off and on,
 adoption, give-up, and that quitting reaps the grandchild processes. It touches nothing real.
+
+`scripts/auto-install-selftest.sh` runs the pull hook in a scratch clone with a scratch HOME and a
+fake `pnpm` that only records its arguments. It builds and installs nothing.

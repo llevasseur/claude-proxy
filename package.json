@@ -31,6 +31,8 @@
     "notch:build": "bash stacks/claude/notch/scripts/build-app.sh",
     "notch:install": "bash stacks/claude/notch/scripts/install.sh",
     "notch:uninstall": "bash stacks/claude/notch/scripts/uninstall.sh",
+    "notch:auto-install": "bash stacks/claude/notch/scripts/auto-install.sh on",
+    "notch:auto-install:off": "bash stacks/claude/notch/scripts/auto-install.sh off",
     "notch:dev": "swift run --package-path stacks/claude/notch ClaudeNotch --preview",
     "skills:link": "bash scripts/link-project-skills.sh",
     "postinstall": "pnpm run skills:link"
