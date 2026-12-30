@@ -201,26 +201,30 @@ function shortStaleTime(at, now) {
   return day ?? time;
 }
 
-/** The age line: a saved reading's time, else the last request's, else null when current. */
-function ageLabel(stale, now) {
-  if (stale.staleSince) return staleLabel(stale.staleSince, now);
-  if (stale.lastRequest) return staleLabel(stale.lastRequest, now).replace('as of', 'last request');
-  return null;
+/**
+ * The age line, or null when everything is current. A saved cost belongs to the day it was
+ * read, so older limits get their own time beside it instead of replacing it.
+ */
+function ageLabel({ staleSince, lastRequest }, now) {
+  if (!staleSince) return lastRequest ? staleLabel(lastRequest, now).replace('as of', 'last request') : null;
+  if (!lastRequest) return staleLabel(staleSince, now);
+  const [read, measured] = [staleSince, lastRequest].map((at) => shortStaleTime(at, now));
+  return read === measured ? staleLabel(staleSince, now) : `as of ${read} · limits ${measured}`;
 }
 
-/** When a usage reading was measured. For GPT that is the request it came with, not the fetch. */
-function usageMeasuredAt(entry, provider) {
-  const observed = provider.limitsComeWithRequests ? Date.parse(entry.data?.usage?.observedAt ?? '') : Number.NaN;
-  return new Date(Number.isFinite(observed) ? observed : entry.at);
+/** The Codex request GPT limits came with, or null when they were current as they were read. */
+function lastRequestTime(entry, provider) {
+  if (!entry || !provider.limitsComeWithRequests) return null;
+  const observed = Date.parse(entry.data?.usage?.observedAt ?? '');
+  return Date.parse(entry.at) - observed > LIMITS_CURRENT_MS ? new Date(observed) : null;
 }
 
 /**
  * Merge this run's fetches with the cache. A fetch that answered replaces its cached half;
- * one that failed (null) falls back to it.
- *
- * - `staleSince`: the oldest time shown when any half is saved, or null when both were fetched.
- * - `usageStaleSince`: the same for usage alone, for the circular widget, which shows no cost.
- * - `lastRequest`: when fetched GPT limits were measured, if that is too long ago to be current.
+ * one that failed (null) falls back to it. `staleSince` is the oldest cached half shown, or
+ * null when everything on screen is fresh. `usageStaleSince` is the same for usage alone, for
+ * the circular widget, which shows no cost. `lastRequest` is when GPT's limits were measured,
+ * if they were already old when read, whether or not this run's fetch answered.
  */
 function resolveReadings(fresh, cache, now, provider = PROVIDERS.claude) {
   const at = now.toISOString();
@@ -228,16 +232,12 @@ function resolveReadings(fresh, cache, now, provider = PROVIDERS.claude) {
     usage: fresh.usage ? { data: fresh.usage, at } : (cache?.usage ?? null),
     trends: fresh.trends ? { data: fresh.trends, at } : (cache?.trends ?? null),
   };
-  const measuredAt = next.usage ? usageMeasuredAt(next.usage, provider) : null;
-  const usageStaleSince = fresh.usage ? null : measuredAt;
-  const lastRequest = fresh.usage && now - measuredAt > LIMITS_CURRENT_MS ? measuredAt : null;
-  const trendsStaleSince = !fresh.trends && next.trends ? new Date(next.trends.at) : null;
-  let staleSince = null;
-  if (usageStaleSince || trendsStaleSince) {
-    const times = [usageStaleSince, trendsStaleSince, lastRequest].filter(Boolean);
-    staleSince = new Date(Math.min(...times));
-  }
-  return { next, staleSince, usageStaleSince, lastRequest };
+  const usageStaleSince = !fresh.usage && next.usage ? new Date(next.usage.at) : null;
+  const staleTimes = [];
+  if (usageStaleSince) staleTimes.push(usageStaleSince.getTime());
+  if (!fresh.trends && next.trends) staleTimes.push(Date.parse(next.trends.at));
+  const staleSince = staleTimes.length > 0 ? new Date(Math.min(...staleTimes)) : null;
+  return { next, staleSince, usageStaleSince, lastRequest: lastRequestTime(next.usage, provider) };
 }
 
 // --- Scriptable side: network, cache, drawing ---
@@ -500,14 +500,18 @@ function buildAccessory(widget, family, provider, readings, stale, now) {
   if (family === 'accessoryInline') {
     const usage = top ? `${initial} ${windowText(top)}` : provider.title;
     // iOS cuts a long inline text at the end, so the time goes before the cost.
-    const since = stale.staleSince ?? stale.lastRequest;
-    const age = since ? ` as of ${shortStaleTime(since, now)}` : '';
-    widget.addText(`${usage}${age} · ${today}`);
+    const since = stale.lastRequest ?? stale.staleSince;
+    const time = since ? shortStaleTime(since, now) : null;
+    const age = time ? ` ${top && hasReset(top) ? 'since' : 'as of'} ${time}` : '';
+    // Limits older than a saved cost must not lend it their date.
+    const costTime = stale.staleSince ? shortStaleTime(stale.staleSince, now) : null;
+    const costAge = costTime && costTime !== time ? ` as of ${costTime}` : '';
+    widget.addText(`${usage}${age} · ${today}${costAge}`);
     return;
   }
   if (family === 'accessoryCircular') {
     widget.addAccessoryWidgetBackground = true;
-    const since = stale.usageStaleSince ?? stale.lastRequest;
+    const since = stale.lastRequest ?? stale.usageStaleSince;
     const stack = widget.addStack();
     stack.size = new Size(64, 64);
     stack.backgroundImage = ringImage(top?.utilization ?? 0, 64, {

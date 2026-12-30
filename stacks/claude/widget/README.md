@@ -108,7 +108,7 @@ Notch and the dashboard. "7 days" is today plus the six days before it.
 - **Limits are as old as the last Codex request.** OpenAI sends them with each reply and nothing
   polls for them. Once that request is over five minutes old, small, medium and rectangular say
   `last request <time>`. Circular shows the time below the percentage, and inline says
-  `as of <time>`.
+  `as of <time>`, or `has reset since <time>` for a window that has reset.
 - **A window that has reset since then shows 0% used and "has reset".** The circular widget
   has room only for a `↺` beside the G. GPT use outside the proxy makes the 0% wrong until the
   next Codex request corrects it.
@@ -131,15 +131,17 @@ other's file. If a request fails, the widget draws its saved reading and says ho
 | Lock Screen rectangular | `as of <time>` on the last line; 5h and weekly share the first |
 | Lock Screen inline | `as of <time>` right after the percentage, before the cost |
 
-For Claude's limits and both costs, the time is when the widget last read them. For GPT's limits
-it is the time of the last Codex request in the saved reading.
+The time is when the widget last read the numbers. GPT limits can be older than that, and then
+both times are shown. Small, medium and rectangular say `as of 3:42 PM · limits 1:05 PM`. Inline
+puts the limits' time after the percentage and the cost's time after the cost. Circular shows
+only the limits' time.
 
 A reading from another day shows its date. The circular and inline widgets then show only the
 date, for example `Dec 11`, because there is no room for both. If iOS cuts the inline text short,
 the end of the cost goes first.
 
 The circular widget shows only usage, so it is marked only when the usage request failed. The
-other sizes are marked when either request failed, with the oldest time among the numbers shown.
+other sizes are marked when either request failed, with the older time if both did.
 
 With no saved reading, small and medium show "No reading yet". The Lock Screen sizes show a dash
 in place of the number, and no time.

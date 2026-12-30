@@ -111,7 +111,7 @@ test('a window that has reset shows 0% and says so', async () => {
   assert.equal(texts(await draw('accessoryRectangular', oneReset))[0], 'G 5h 0% has reset · Week 25%');
 
   const bothReset = online(usageAt(at(9, 0, 2), [refilled('5h', '5-hour window'), refilled('week', 'Weekly window')]));
-  assert.deepEqual(texts(await draw('accessoryInline', bothReset)), ['G 5h 0% has reset as of Dec 2 · $1.50']);
+  assert.deepEqual(texts(await draw('accessoryInline', bothReset)), ['G 5h 0% has reset since Dec 2 · $1.50']);
   const ring = circular(await draw('accessoryCircular', bothReset));
   assert.deepEqual(ring, { percent: '0%', mark: 'G ↺', times: ['Dec 2'], pauseBars: 0 });
 });
@@ -134,17 +134,27 @@ test('a cost missing unpriced requests is marked in every size that shows cost',
   assert.deepEqual(texts(await draw('accessoryInline', partial)), ['G 5h 40% · $1.50+']);
 });
 
-test('offline, the saved limits carry the time of their request, not of the fetch', async () => {
-  const files = new Map([[GPT_CACHE, saved(usageAt(at(13, 5)), digests, at(15, 42))]]);
-  assert.deepEqual(texts(await draw('small', { files })).slice(-2), ['GPT', 'as of 1:05 PM']);
+test('offline, a saved cost is dated by its read and older limits by their request', async () => {
+  // Limits from Dec 2, read with the cost on Dec 11: "Today" is Dec 11's.
+  const files = new Map([[GPT_CACHE, saved(usageAt(at(13, 5, 2)), digests, at(15, 42, 11))]]);
+  for (const family of ['small', 'medium', 'accessoryRectangular']) {
+    assert.equal(texts(await draw(family, { files })).at(-1), 'as of Dec 11 · limits Dec 2');
+  }
+  assert.deepEqual(texts(await draw('accessoryInline', { files })), ['G 5h 40% as of Dec 2 · $2.00 as of Dec 11']);
   const ring = circular(await draw('accessoryCircular', { files }));
-  assert.deepEqual(ring, { percent: '40%', mark: 'G', times: ['1:05 PM'], pauseBars: 2 });
+  assert.deepEqual(ring, { percent: '40%', mark: 'G', times: ['Dec 2'], pauseBars: 2 });
 });
 
-test('when only the cost request fails, the older of its time and the last request is shown', async () => {
+test('offline, limits that were current when read show one time', async () => {
+  const files = new Map([[GPT_CACHE, saved(usageAt(at(15, 40)), digests, at(15, 42))]]);
+  assert.equal(texts(await draw('small', { files })).at(-1), 'as of 3:42 PM');
+  assert.deepEqual(texts(await draw('accessoryInline', { files })), ['G 5h 40% as of 3:42 PM · $1.50']);
+});
+
+test('when only the cost request fails, its time and the last request are both shown', async () => {
   const files = new Map([[GPT_CACHE, saved(usageAt(at(13, 5)), digests, at(15, 42))]]);
   const responses = { '/api/usage': usageAt(at(13, 5)) };
-  assert.equal(texts(await draw('small', { files, responses })).at(-1), 'as of 1:05 PM');
+  assert.equal(texts(await draw('small', { files, responses })).at(-1), 'as of 3:42 PM · limits 1:05 PM');
   assert.equal(circular(await draw('accessoryCircular', { files, responses })).pauseBars, 0);
 });
 
