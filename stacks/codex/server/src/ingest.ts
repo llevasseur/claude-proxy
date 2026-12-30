@@ -2,7 +2,7 @@ import type { FSWatcher } from 'node:fs';
 import { watch } from 'node:fs';
 import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { parseSanitizedAuditSidecar } from '@agent-proxy/codex-core';
-import type { UsageDatabase } from './database.ts';
+import { isDatabaseBusy, type UsageDatabase } from './database.ts';
 
 export interface ReconcileResult {
   readonly changed: boolean;
@@ -25,6 +25,9 @@ export class SidecarIngestor {
   private interval: NodeJS.Timeout | null = null;
   private activeReconcile: Promise<ReconcileResult> | null = null;
   private stopped = false;
+
+  /** Final sidecars are immutable, so one already stored is never read again. */
+  private readonly stored = new Set<string>();
 
   constructor(
     private readonly directory: string,
@@ -53,12 +56,19 @@ export class SidecarIngestor {
     let accepted = 0;
     let rejected = 0;
     for (const filename of entries) {
+      if (this.stored.has(filename)) {
+        accepted += 1;
+        continue;
+      }
       try {
         const raw = await readFile(`${this.directory}/${filename}`, 'utf8');
         const sidecar = parseSanitizedAuditSidecar(JSON.parse(raw));
         if (this.database.ingest(filename, sidecar, this.clock())) changed = true;
+        this.stored.add(filename);
         accepted += 1;
       } catch (error) {
+        // Nothing is wrong with the file. The next pass reads it again.
+        if (isDatabaseBusy(error)) continue;
         this.database.reject(filename, safeReason(error), this.clock());
         rejected += 1;
       }
@@ -68,13 +78,20 @@ export class SidecarIngestor {
     return result;
   }
 
+  /** A pass that fails is dropped: the interval runs another, and a rejection would end the process. */
+  private reconcileInBackground(): void {
+    this.reconcile().catch(() => {
+      /* the next pass retries */
+    });
+  }
+
   async start(intervalMs: number): Promise<void> {
     await mkdir(this.directory, { recursive: true });
     this.stopped = false;
     this.watcher = watch(this.directory, (_event, filename) => {
-      if (!this.stopped && (filename === null || isFinalSidecarFilename(filename))) void this.reconcile();
+      if (!this.stopped && (filename === null || isFinalSidecarFilename(filename))) this.reconcileInBackground();
     });
-    this.interval = setInterval(() => void this.reconcile(), intervalMs);
+    this.interval = setInterval(() => this.reconcileInBackground(), intervalMs);
     this.interval.unref();
   }
 

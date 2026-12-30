@@ -1,7 +1,9 @@
 import {
   estimateUsageCost,
   normalizeResponsesUsage,
+  parseRateLimitHeaders,
   type SanitizedAuditSidecarV1,
+  type SidecarRateLimitObservation,
   type UsageTotals,
 } from '../../packages/core/src/index.ts';
 
@@ -41,6 +43,34 @@ export function jsonResponseIdentity(body: Uint8Array): ResponseIdentity | null 
   } catch {
     return null;
   }
+}
+
+/**
+ * The numbers in a response's limit headers. Raw header names and values never leave here.
+ * Node lowercases incoming names already; the lowercasing covers a caller that did not.
+ */
+export function rateLimitObservationFromHeaders(
+  headers: Readonly<Record<string, string | string[] | undefined>>,
+): SidecarRateLimitObservation | null {
+  const flat: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers)) {
+    if (value !== undefined && !Array.isArray(value)) flat[name.toLowerCase()] = value;
+  }
+  return parseRateLimitHeaders(flat);
+}
+
+/**
+ * A refused request spends nothing, but a 429 is often the only response that says a limit has
+ * run out. It is worth a record when it carries a reading, with the model the client asked for.
+ */
+export function refusedIdentity(
+  model: string,
+  responseStatus: number,
+  rateLimit: SidecarRateLimitObservation | null,
+): ResponseIdentity | null {
+  if (responseStatus < 400 || rateLimit === null) return null;
+  const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0, totalTokens: 0 };
+  return Object.freeze({ model, usage: Object.freeze(usage) });
 }
 
 export class SseResponseObserver {
@@ -91,6 +121,7 @@ export function makeSidecar(input: {
   readonly identity: ResponseIdentity;
   readonly recordId: string;
   readonly timestamp: string;
+  readonly rateLimit?: SidecarRateLimitObservation | null;
 }): SanitizedAuditSidecarV1 {
   const priced = estimateUsageCost(input.identity.model, input.identity.usage);
   return Object.freeze({
@@ -104,5 +135,6 @@ export function makeSidecar(input: {
     usage: input.identity.usage,
     cost: priced.cost,
     costUnavailableReason: priced.unavailableReason,
+    rateLimit: input.rateLimit ?? null,
   });
 }

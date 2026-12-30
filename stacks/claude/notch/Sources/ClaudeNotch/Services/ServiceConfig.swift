@@ -1,11 +1,39 @@
 import Foundation
 
-/// Which process a runtime manages. `admin` is the Vite dev server behind the dashboard; it is
-/// only ever started on demand by `openDashboard()`.
+/// The stacks whose services this app runs. Each hands its ports over separately, so a zellij
+/// session for one does not stop the other's proxy.
+enum ServiceStack: String, CaseIterable {
+    case claude
+    case codex
+}
+
+/// Which process a runtime manages. `proxy`, `server` and `admin` are claude's. `admin` is the
+/// Vite dev server behind the dashboard; it is only ever started on demand by `openDashboard()`.
+/// The raw value names the log file.
 enum ServiceKind: String, CaseIterable {
     case proxy
     case server
     case admin
+    case codexProxy = "codex-proxy"
+    case codexServer = "codex-server"
+
+    var stack: ServiceStack {
+        switch self {
+        case .proxy, .server, .admin: .claude
+        case .codexProxy, .codexServer: .codex
+        }
+    }
+
+    /// The config.json key that moves the port.
+    var configKey: String {
+        switch self {
+        case .proxy: "proxyPort"
+        case .server: "serverPort"
+        case .admin: "adminPort"
+        case .codexProxy: "codexProxyPort"
+        case .codexServer: "codexServerPort"
+        }
+    }
 
     var displayName: String { rawValue }
 
@@ -15,6 +43,8 @@ enum ServiceKind: String, CaseIterable {
         case .proxy: ["--filter", "@agent-proxy/claude-proxy", "start"]
         case .server: ["--filter", "@agent-proxy/claude-server", "start"]
         case .admin: ["admin"]
+        case .codexProxy: ["--filter", "@agent-proxy/codex-proxy", "start"]
+        case .codexServer: ["--filter", "@agent-proxy/codex-server", "start"]
         }
     }
 
@@ -24,6 +54,8 @@ enum ServiceKind: String, CaseIterable {
         case .proxy: "CLAUDE_PROXY_PORT"
         case .server: "CLAUDE_SERVER_PORT"
         case .admin: "ADMIN_PORT"
+        case .codexProxy: "CODEX_PROXY_PORT"
+        case .codexServer: "CODEX_SERVER_PORT"
         }
     }
 
@@ -32,6 +64,8 @@ enum ServiceKind: String, CaseIterable {
         case .proxy: 8787
         case .server: 8788
         case .admin: 5173
+        case .codexProxy: 8026
+        case .codexServer: 4319
         }
     }
 }
@@ -85,9 +119,9 @@ struct ServiceConfig {
         {
             if let value = object["repoRoot"] as? String, !value.isEmpty { root = value }
             if let value = object["path"] as? String, !value.isEmpty { path = value }
-            if let value = object["proxyPort"] as? Int { ports[.proxy] = value }
-            if let value = object["serverPort"] as? Int { ports[.server] = value }
-            if let value = object["adminPort"] as? Int { ports[.admin] = value }
+            for kind in ServiceKind.allCases {
+                if let value = object[kind.configKey] as? Int { ports[kind] = value }
+            }
             mechanism = object["loginItemMechanism"] as? String
         }
         // An unstamped template value (the Info.plist placeholder) counts as no root.
@@ -132,10 +166,15 @@ struct ServiceConfig {
     }
 
     /// The environment children get: this process's, with PATH replaced and any explicit ports set.
+    ///
+    /// codex's ports are always set. `.env.example` suggests a `CODEX_SERVER_PORT` other than the
+    /// code's default, and a server on a port this app does not probe would be started forever.
     func childEnvironment(for kind: ServiceKind) -> [String: String] {
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = path
-        if let port = explicitPorts[kind] { environment[kind.portVariable] = String(port) }
+        if explicitPorts[kind] != nil || kind.stack == .codex {
+            environment[kind.portVariable] = String(port(kind))
+        }
         return environment
     }
 }

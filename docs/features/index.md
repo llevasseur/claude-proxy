@@ -15,7 +15,6 @@ Add one with `okq new feature "<title>"`.
 | Alive View | [alive-view.md](alive-view.md) |
 | Background jobs browser | [background-jobs-browser.md](background-jobs-browser.md) |
 | Bike (codex) — live sanitized usage overview | [codex-bike.md](codex-bike.md) |
-| Claude Notch | [notch-app.md](notch-app.md) |
 | Car (codex) — durable history, trends, ranges, and model filters | [codex-car.md](codex-car.md) |
 | Commands eval | [commands-eval.md](commands-eval.md) |
 | Concepts page | [concepts-page.md](concepts-page.md) |
@@ -28,6 +27,7 @@ Add one with `okq new feature "<title>"`.
 | Keep a chat warm | [keep-a-chat-warm.md](keep-a-chat-warm.md) |
 | Live session graph | [live-session-graph.md](live-session-graph.md) |
 | Message drill-down | [message-drill-down.md](message-drill-down.md) |
+| Claude Notch | [notch-app.md](notch-app.md) |
 | Operator notes | [operator-notes.md](operator-notes.md) |
 | Bike (ox-alpha) — live sanitized usage overview | [ox-alpha-bike.md](ox-alpha-bike.md) |
 | Boat (ox-alpha) — opt-in body capture with redaction and retention | [ox-alpha-boat.md](ox-alpha-boat.md) |

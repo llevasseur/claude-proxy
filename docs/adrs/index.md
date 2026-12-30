@@ -129,5 +129,6 @@ likely to collide.
 | The measured resume rate is below break-even, and the 8-hour default ships anyway | [0078-resume-rate-is-below-break-even.md](0078-resume-rate-is-below-break-even.md) |
 | warm.json ships without a dashboard card | [0079-warm-json-ships-without-a-dashboard-card.md](0079-warm-json-ships-without-a-dashboard-card.md) |
 | The notch app is a native SwiftPM login item that supervises claude's proxy and server | [0080-notch-app-supervises-claude-proxy-and-server.md](0080-notch-app-supervises-claude-proxy-and-server.md) |
+| The notch shows GPT beside Claude, from limits codex's proxy captures in passing | [0081-notch-shows-gpt-from-passively-captured-limits.md](0081-notch-shows-gpt-from-passively-captured-limits.md) |
 | Legacy ADR identifier map | [legacy-map.md](legacy-map.md) |
 <!-- okq:index:end -->

@@ -63,8 +63,9 @@ public final class NotchStore: ObservableObject {
     private var outageStart: Date?
     private var lastAnswerAt: Date?
 
-    public convenience init(baseURL: URL = URL(string: "http://127.0.0.1:8788")!) {
-        self.init(baseURL: baseURL, api: APIClient(baseURL: baseURL), stream: SSEClient(baseURL: baseURL))
+    public convenience init(provider: UsageProvider = .claude, baseURL: URL = URL(string: "http://127.0.0.1:8788")!) {
+        self.init(
+            baseURL: baseURL, api: APIClient(baseURL: baseURL, provider: provider), stream: SSEClient(baseURL: baseURL))
     }
 
     /// Inject the transport; used by tests and available to anything that wants another source.
@@ -264,15 +265,15 @@ public final class NotchStore: ObservableObject {
     // MARK: Preview
 
     /// Fixture state for layout work and screenshots; touches no network.
-    public static func preview() -> NotchStore {
-        let store = NotchStore()
+    public static func preview(provider: UsageProvider = .claude) -> NotchStore {
+        let store = NotchStore(provider: provider)
         store.isPreview = true
         let now = Date()
-        store.usage = PreviewFixtures.usage(now: now)
+        store.usage = provider == .gpt ? PreviewFixtures.gptUsage(now: now) : PreviewFixtures.usage(now: now)
         store.usageUpdatedAt = now
         store.freshness = .live
         store.costRange = .last(days: 7)
-        store.cost = PreviewFixtures.cost(now: now)
+        store.cost = PreviewFixtures.cost(now: now, provider: provider)
         return store
     }
 }
@@ -300,9 +301,21 @@ enum PreviewFixtures {
             unavailable: nil, observedAt: iso.string(from: now))
     }
 
-    static func cost(now: Date) -> CostSummary {
+    static func gptUsage(now: Date) -> UsageSnapshot {
+        let claude = usage(now: now)
+        var windows = claude.windows.filter { $0.kind != "weekFable" }
+        windows[0].utilization = 0.41
+        windows[1].utilization = 0.12
+        windows[1].pace = UsagePace(status: .safe, elapsed: 0.55, projected: 0.22, exhaustsInMs: nil, blurb: "Well within limits.")
+        // Two hours old: GPT limits only arrive with a request.
+        let iso = ISO8601DateFormatter()
+        return UsageSnapshot(windows: windows, unavailable: nil, observedAt: iso.string(from: now.addingTimeInterval(-7200)))
+    }
+
+    static func cost(now: Date, provider: UsageProvider) -> CostSummary {
         let today = DayKey.today(now: now)
-        let totals: [Double] = [18.4, 42.1, 0, 9.45, 31.7, 55.2, 76.74]
+        let gpt = provider == .gpt
+        let totals: [Double] = gpt ? [0, 1.27, 1.21, 14.19, 0, 3.4, 5.8] : [18.4, 42.1, 0, 9.45, 31.7, 55.2, 76.74]
         let reqs = [210, 540, 0, 189, 402, 760, 1043]
         let digests: [DayDigest] = totals.enumerated().compactMap { i, total in
             guard total > 0, let date = DayKey.shift(today, by: i - 6) else { return nil }
@@ -312,9 +325,13 @@ enum PreviewFixtures {
                     input: 400, output: total * 1400, cacheRead: total * 1_900_000, cacheCreation: total * 50_000,
                     realInput: total * 1_960_000),
                 cost: CostBreakdown(
-                    input: total * 0.001, output: total * 0.27, cacheWrite: total * 0.33, cacheRead: total * 0.4,
+                    input: total * (gpt ? 0.33 : 0.001), output: total * 0.27, cacheWrite: gpt ? 0 : total * 0.33,
+                    cacheRead: total * 0.4,
                     total: total),
-                models: ["claude-opus-5-5": Int(Double(reqs[i]) * 0.9), "claude-fable-5-2": reqs[i] - Int(Double(reqs[i]) * 0.9)])
+                models: [
+                    gpt ? "gpt-6.2-sol" : "claude-opus-5-5": Int(Double(reqs[i]) * 0.9),
+                    gpt ? "gpt-6-luna" : "claude-fable-5-2": reqs[i] - Int(Double(reqs[i]) * 0.9),
+                ])
         }
         return CostAggregator.summarize(range: .last(days: 7), digests: digests, now: now)!
     }

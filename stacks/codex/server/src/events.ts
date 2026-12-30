@@ -9,7 +9,7 @@ function frame(id: number, event: string, data: unknown): string {
   return `id: ${id}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-export class EventHub {
+export class EventHub<Snapshot = LiveSnapshot> {
   private readonly clients = new Set<ServerResponse>();
   private eventId = 0;
   private currentJson: string | null = null;
@@ -26,7 +26,7 @@ export class EventHub {
     this.keepalive.unref();
   }
 
-  publish(snapshot: LiveSnapshot): boolean {
+  publish(snapshot: Snapshot): boolean {
     const serialized = JSON.stringify(snapshot);
     if (serialized === this.currentJson) return false;
     this.currentJson = serialized;
@@ -40,7 +40,7 @@ export class EventHub {
     for (const client of this.clients) client.write(frame(id, 'data-version', { dataVersion }));
   }
 
-  subscribe(response: ServerResponse, snapshot: LiveSnapshot): () => void {
+  subscribe(response: ServerResponse, snapshot: Snapshot): () => void {
     response.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',

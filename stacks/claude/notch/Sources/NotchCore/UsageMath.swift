@@ -33,14 +33,19 @@ public enum UsageMath {
         }
     }
 
+    /// Worst pace status first, then least allowance left.
+    public static func isWorse(_ a: UsageWindowMeter, than b: UsageWindowMeter) -> Bool {
+        let (sa, sb) = (severity(a.pace.status), severity(b.pace.status))
+        return sa > sb || (sa == sb && a.utilization > b.utilization)
+    }
+
     /// The window closest to trouble: worst pace status first, then least allowance left.
     /// Ties keep the earlier window.
     public static func headline(_ windows: [UsageWindowMeter]) -> UsageWindowMeter? {
         var best: UsageWindowMeter?
         for w in windows {
             guard let b = best else { best = w; continue }
-            let (sw, sb) = (severity(w.pace.status), severity(b.pace.status))
-            if sw > sb || (sw == sb && w.utilization > b.utilization) { best = w }
+            if isWorse(w, than: b) { best = w }
         }
         return best
     }

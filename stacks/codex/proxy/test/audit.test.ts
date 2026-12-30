@@ -36,6 +36,7 @@ function sidecar(): SanitizedAuditSidecarV1 {
     },
     cost: { currency: 'USD', amountUsd: '0.000405', catalogueVersion: 'test' },
     costUnavailableReason: null,
+    rateLimit: null,
   };
 }
 

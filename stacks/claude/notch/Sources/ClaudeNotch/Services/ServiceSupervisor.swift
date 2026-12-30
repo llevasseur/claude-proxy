@@ -11,7 +11,7 @@ enum ServiceState: Equatable {
     case failed(String)
 }
 
-/// Keeps claude's proxy and server up while the notch app runs. The surface here is a
+/// Keeps claude's and codex's proxy and server up while the notch app runs. The surface here is a
 /// contract with the UI — add to it freely, but do not rename or remove what is declared.
 ///
 /// Quitting: the app delegate must call `stopOwned()` from `applicationWillTerminate` and from
@@ -24,6 +24,8 @@ final class ServiceSupervisor: ObservableObject {
     /// State of the Vite dev server behind the dashboard. Informational: it is only ever
     /// started on demand, by `openDashboard()`.
     @Published private(set) var admin: ServiceState = .unknown
+    @Published private(set) var codexProxy: ServiceState = .unknown
+    @Published private(set) var codexServer: ServiceState = .unknown
     /// Whether launch should start anything that is not already answering. Persisted.
     /// Turning it off stops what this app started and stops it spawning more.
     @Published var managesServices: Bool = true {
@@ -42,6 +44,8 @@ final class ServiceSupervisor: ObservableObject {
     let proxyPort: Int
     let serverPort: Int
     let adminPort: Int
+    let codexProxyPort: Int
+    let codexServerPort: Int
 
     private static let managesKey = "managesServices"
     private static let tickInterval: TimeInterval = 10
@@ -65,8 +69,9 @@ final class ServiceSupervisor: ObservableObject {
     private var config: ServiceConfig
     private var timer: Timer?
     private var started = false
-    /// Until then nothing is spawned: something else asked for the ports and is still binding them.
-    private var yieldUntil: Date?
+    /// Until then nothing of that stack is spawned: something else asked for its ports and is
+    /// still binding them.
+    private var yieldUntil: [ServiceStack: Date] = [:]
 
     nonisolated static let releaseRequest = Notification.Name("dev.claude-proxy.notch.release-services")
     nonisolated static let releaseDone = Notification.Name("dev.claude-proxy.notch.services-released")
@@ -82,6 +87,8 @@ final class ServiceSupervisor: ObservableObject {
         proxyPort = config.port(.proxy)
         serverPort = config.port(.server)
         adminPort = config.port(.admin)
+        codexProxyPort = config.port(.codexProxy)
+        codexServerPort = config.port(.codexServer)
         for kind in ServiceKind.allCases { runtimes[kind] = Runtime() }
         if UserDefaults.standard.object(forKey: Self.managesKey) != nil {
             managesServices = UserDefaults.standard.bool(forKey: Self.managesKey)
@@ -90,18 +97,20 @@ final class ServiceSupervisor: ObservableObject {
 
     // MARK: Contract
 
-    /// Probe both ports, adopt what answers, and start the rest when `managesServices`.
+    /// Probe every port, adopt what answers, and start the rest when `managesServices`.
     func start() {
         guard !started else { return }
         started = true
         // `pnpm zellij` asks for the ports through the installed binary's `--release-services`.
         DistributedNotificationCenter.default().addObserver(
             forName: Self.releaseRequest, object: nil, queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] note in
+            // A caller that names no stack means claude's: that is what the flag did first.
+            let stack = (note.object as? String).flatMap(ServiceStack.init) ?? .claude
             MainActor.assumeIsolated {
-                self?.yieldToExternal()
+                self?.yieldToExternal(stack)
                 DistributedNotificationCenter.default().postNotificationName(
-                    Self.releaseDone, object: nil, userInfo: nil, deliverImmediately: true
+                    Self.releaseDone, object: stack.rawValue, userInfo: nil, deliverImmediately: true
                 )
             }
         }
@@ -113,8 +122,10 @@ final class ServiceSupervisor: ObservableObject {
 
     /// Stop only what this app started: the whole process group, so pnpm's node goes too.
     /// Blocks up to a few seconds. Safe to call repeatedly and when nothing is owned.
-    func stopOwned() {
-        for kind in ServiceKind.allCases {
+    func stopOwned(_ stacks: [ServiceStack] = ServiceStack.allCases) {
+        let kinds = ServiceKind.allCases.filter { stacks.contains($0.stack) }
+        for kind in kinds { runtimes[kind]?.process?.requestTermination() }
+        for kind in kinds {
             guard let runtime = runtimes[kind] else { continue }
             runtime.restartTask?.cancel()
             runtime.restartTask = nil
@@ -130,20 +141,20 @@ final class ServiceSupervisor: ObservableObject {
         }
     }
 
-    /// Hand the ports to whoever asked: stop what this app started and spawn nothing for a
+    /// Hand one stack's ports to whoever asked: stop what this app started and spawn nothing for a
     /// while. Whatever binds the ports next is adopted on the following tick; if nothing does,
     /// or it later goes away for good, the app takes the services back.
-    func yieldToExternal() {
-        yieldUntil = Date().addingTimeInterval(Self.yieldGrace)
-        stopOwned()
+    func yieldToExternal(_ stack: ServiceStack) {
+        yieldUntil[stack] = Date().addingTimeInterval(Self.yieldGrace)
+        stopOwned([stack])
     }
 
-    /// Clear any give-up, stop what this app started, and bring both services up again. A service
+    /// Clear any give-up, stop what this app started, and bring every service up again. A service
     /// that something else started is adopted again rather than restarted: it is not ours to kill.
     func restart() {
         stopOwned()
         // Asked for by hand, so it overrides an earlier hand-over.
-        yieldUntil = nil
+        yieldUntil = [:]
         for kind in ServiceKind.allCases {
             runtimes[kind]?.wasAdopted = false
             runtimes[kind]?.missedProbes = 0
@@ -192,6 +203,8 @@ final class ServiceSupervisor: ObservableObject {
         case .proxy: proxy
         case .server: server
         case .admin: admin
+        case .codexProxy: codexProxy
+        case .codexServer: codexServer
         }
     }
 
@@ -200,6 +213,8 @@ final class ServiceSupervisor: ObservableObject {
         case .proxy: if proxy != state { proxy = state }
         case .server: if server != state { server = state }
         case .admin: if admin != state { admin = state }
+        case .codexProxy: if codexProxy != state { codexProxy = state }
+        case .codexServer: if codexServer != state { codexServer = state }
         }
     }
 
@@ -208,6 +223,8 @@ final class ServiceSupervisor: ObservableObject {
         case .proxy: proxyPort
         case .server: serverPort
         case .admin: adminPort
+        case .codexProxy: codexProxyPort
+        case .codexServer: codexServerPort
         }
     }
 
@@ -220,7 +237,7 @@ final class ServiceSupervisor: ObservableObject {
         for kind in ServiceKind.allCases {
             Task { @MainActor in await reconcile(kind) }
         }
-        for kind in [ServiceKind.proxy, .server] { LogFile.rotateIfNeeded(Self.logURL(kind)) }
+        for kind in ServiceKind.allCases where kind != .admin { LogFile.rotateIfNeeded(Self.logURL(kind)) }
     }
 
     /// One pass for one service: adopt it if it answers, start it if it does not and we may.
@@ -257,7 +274,7 @@ final class ServiceSupervisor: ObservableObject {
             setState(.stopped, for: kind)
             return
         }
-        if let until = yieldUntil, Date() < until {
+        if let until = yieldUntil[kind.stack], Date() < until {
             setState(.stopped, for: kind)
             return
         }

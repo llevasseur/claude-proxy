@@ -63,7 +63,7 @@ mkdir -p "$config_dir"
   // app probes the port it is told and this script never reads .env. Unset keeps what the
   // config already holds.
   const ports = {};
-  for (const [key, name] of [["proxyPort", "NOTCH_PROXY_PORT"], ["serverPort", "NOTCH_SERVER_PORT"], ["adminPort", "NOTCH_ADMIN_PORT"]]) {
+  for (const [key, name] of [["proxyPort", "NOTCH_PROXY_PORT"], ["serverPort", "NOTCH_SERVER_PORT"], ["adminPort", "NOTCH_ADMIN_PORT"], ["codexProxyPort", "NOTCH_CODEX_PROXY_PORT"], ["codexServerPort", "NOTCH_CODEX_SERVER_PORT"]]) {
     const raw = process.env[name];
     if (raw === undefined || raw === "") continue;
     const port = Number(raw);

@@ -1,8 +1,33 @@
 import Foundation
 
 // The wire shapes below mirror what claude's server already sends — `/api/usage` and
-// `/api/trends` — and decode only the fields the notch draws. Unknown keys are ignored,
-// so the server can grow a payload without breaking this client.
+// `/api/trends` — and codex's server answers in the same shapes. Only the fields the notch
+// draws are decoded. Unknown keys are ignored, so a server can grow a payload without
+// breaking this client.
+
+/// Whose allowance and cost a reading describes. Each has its own server and its own store;
+/// nothing is summed across the two.
+public enum UsageProvider: String, CaseIterable, Sendable, Identifiable {
+    case claude
+    case gpt
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .claude: "Claude"
+        case .gpt: "GPT"
+        }
+    }
+
+    /// Where the daily digests live. codex's `/api/trends` is a different, older shape.
+    var digestsPath: String {
+        switch self {
+        case .claude: "/api/trends"
+        case .gpt: "/api/digests"
+        }
+    }
+}
 
 public enum PaceStatus: String, Codable, Sendable {
     case safe
@@ -78,11 +103,14 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
     public var windows: [UsageWindowMeter]
     /// Why there is nothing to show, when `windows` is empty.
     public var unavailable: String?
+    /// Something to say beside the windows, such as one that has reset since the reading.
+    public var note: String?
     public var observedAt: String?
 
-    public init(windows: [UsageWindowMeter], unavailable: String?, observedAt: String?) {
+    public init(windows: [UsageWindowMeter], unavailable: String?, note: String? = nil, observedAt: String?) {
         self.windows = windows
         self.unavailable = unavailable
+        self.note = note
         self.observedAt = observedAt
     }
 }
@@ -133,10 +161,16 @@ public struct DayDigest: Codable, Sendable, Equatable, Identifiable {
     public var tokens: DigestTokens
     public var cost: CostBreakdown
     public var models: [String: Int]
+    /// Requests with no known price, so missing from `cost`. Only codex's server sends it.
+    public var unpricedRequests: Int?
 
     public var id: String { date }
 
-    public init(date: String, requestCount: Int, tokens: DigestTokens, cost: CostBreakdown, models: [String: Int]) {
+    public init(
+        date: String, requestCount: Int, tokens: DigestTokens, cost: CostBreakdown, models: [String: Int],
+        unpricedRequests: Int? = nil
+    ) {
+        self.unpricedRequests = unpricedRequests
         self.date = date
         self.requestCount = requestCount
         self.tokens = tokens
@@ -185,11 +219,14 @@ public struct CostSummary: Sendable, Equatable {
     public var days: [DayCost]
     /// Request counts by model id, busiest first.
     public var models: [(id: String, requests: Int)]
+    /// Requests the total leaves out because their model has no known price.
+    public var unpricedRequests: Int
 
     public init(
         range: CostRange, cost: CostBreakdown, requests: Int, realInputTokens: Double, outputTokens: Double,
-        cacheHitRatio: Double, days: [DayCost], models: [(id: String, requests: Int)]
+        cacheHitRatio: Double, days: [DayCost], models: [(id: String, requests: Int)], unpricedRequests: Int = 0
     ) {
+        self.unpricedRequests = unpricedRequests
         self.range = range
         self.cost = cost
         self.requests = requests
@@ -203,7 +240,7 @@ public struct CostSummary: Sendable, Equatable {
     public static func == (a: CostSummary, b: CostSummary) -> Bool {
         a.range == b.range && a.cost == b.cost && a.requests == b.requests
             && a.realInputTokens == b.realInputTokens && a.outputTokens == b.outputTokens
-            && a.cacheHitRatio == b.cacheHitRatio && a.days == b.days
+            && a.cacheHitRatio == b.cacheHitRatio && a.days == b.days && a.unpricedRequests == b.unpricedRequests
             && a.models.map(\.id) == b.models.map(\.id) && a.models.map(\.requests) == b.models.map(\.requests)
     }
 }

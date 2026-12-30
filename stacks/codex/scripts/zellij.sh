@@ -34,6 +34,15 @@ if [ -z "${env_found}" ]; then
   fi
 fi
 
+# Claude Notch starts this proxy and server at login and holds their ports, so every pane would
+# fail with EADDRINUSE. Ask it to stop them; it adopts the panes' processes once they answer.
+# A no-op when the app is not installed, not running, or started neither.
+notch_bin="${HOME}/Applications/Claude Notch.app/Contents/MacOS/ClaudeNotch"
+if [ -x "${notch_bin}" ]; then
+  "${notch_bin}" --release-services codex >&2 ||
+    echo "Claude Notch did not release its services — panes may fail with EADDRINUSE; quit it from its gear menu." >&2
+fi
+
 unset ZELLIJ ZELLIJ_SESSION_NAME
 zellij --new-session-with-layout .zellij/codex-proxy.kdl options \
   --session-name "${SESSION_NAME}" \
