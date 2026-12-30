@@ -36,7 +36,7 @@ struct GaugesSection: View {
                 .opacity(isStale ? 0.45 : 1)
 
                 let focus = windows.first { $0.kind == hovered } ?? headline ?? windows.first
-                Text(hovered == nil ? usage?.note ?? focus?.pace.blurb ?? "" : focus?.pace.blurb ?? "")
+                Text(focus?.pace.blurb ?? "")
                     .font(Theme.small)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(2)

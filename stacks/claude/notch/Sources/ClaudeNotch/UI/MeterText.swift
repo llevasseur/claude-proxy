@@ -87,6 +87,9 @@ enum MeterText {
         if let resetsAt = w.resetsAt {
             return Foot(text: "resets \(resetClock(iso: resetsAt, now: now))", help: nil, isCaveat: false)
         }
+        if w.source == "reset" {
+            return Foot(text: "has reset", help: w.pace.blurb, isCaveat: false)
+        }
         if w.coverage < 0.95 {
             return Foot(
                 text: "partial · \(Int((w.coverage * 100).rounded()))% of window",
@@ -106,7 +109,7 @@ enum MeterText {
 
     /// The source line, shown only when the number is not Anthropic's own.
     static func source(_ w: UsageWindowMeter) -> String? {
-        if w.source == "live" || w.source == "headers" { return nil }
+        if ["live", "headers", "reset"].contains(w.source) { return nil }
         if let used = w.usedUnits, let limit = w.limitUnits {
             return "~\(Numbers.integer(used)) / \(Numbers.integer(limit)) units"
         }

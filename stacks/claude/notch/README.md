@@ -57,7 +57,8 @@ passed, as `CODEX_PROXY_PORT` and `CODEX_SERVER_PORT`, so they win over the root
   `http://127.0.0.1:8026/backend-api/codex`.
 - Limits arrive in the response headers of those requests. Nothing polls for them, so the top row
   gives the age of the last request once it is over five minutes old.
-- A window that has reset since that request is left out until the next one.
+- A window that has reset since that request shows 100% left. GPT use outside the proxy, or a
+  request cancelled midway, makes that wrong until the next finished request corrects it.
 - Cost uses the Standard rates in `stacks/codex/packages/core/src/pricing.ts`. A request whose
   model is not listed there is counted as "unpriced" and left out of the total.
 

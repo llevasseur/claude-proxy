@@ -4,18 +4,22 @@ import Testing
 @testable import NotchCore
 
 @Suite struct ProviderTests {
-    /// What codex's server answers: no `learned`, `usedUnits` or `limitUnits`, and a `note`.
+    /// What codex's server answers: no `learned`, `usedUnits` or `limitUnits`, and a window
+    /// that has refilled since the reading.
     @Test func decodesCodexUsage() throws {
         let json = """
-            {"usage":{"windows":[{"kind":"week","label":"Weekly window","utilization":0.6,
+            {"usage":{"windows":[{"kind":"5h","label":"5-hour window","utilization":0,
+            "resetsAt":null,"source":"reset","coverage":1,
+            "pace":{"status":"safe","elapsed":0,"projected":null,"exhaustsInMs":null,"blurb":"a"}},
+            {"kind":"week","label":"Weekly window","utilization":0.6,
             "resetsAt":"2027-01-03T00:00:00.000Z","source":"headers","coverage":1,
             "pace":{"status":"on-pace","elapsed":0.7,"projected":0.86,"exhaustsInMs":null,"blurb":"b"}}],
-            "unavailable":null,"note":"The 5-hour window has reset.","observedAt":"2026-12-30T11:00:00.000Z"}}
+            "unavailable":null,"observedAt":"2026-12-30T11:00:00.000Z"}}
             """
         let usage = try JSONDecoder().decode(UsageResponse.self, from: Data(json.utf8)).usage
-        #expect(usage.windows.map(\.kind) == ["week"])
-        #expect(usage.windows[0].pace.status == .onPace)
-        #expect(usage.note == "The 5-hour window has reset.")
+        #expect(usage.windows.map(\.kind) == ["5h", "week"])
+        #expect(usage.windows[1].pace.status == .onPace)
+        #expect(usage.windows[0].source == "reset")
     }
 
     @Test func eachProviderReadsItsOwnDigests() {

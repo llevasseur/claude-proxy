@@ -72,7 +72,7 @@ public struct UsageWindowMeter: Codable, Sendable, Equatable, Identifiable {
     /// Fraction of the allowance consumed. Can exceed 1 on the estimated path.
     public var utilization: Double
     public var resetsAt: String?
-    /// `live`, `headers`, `estimated` or `learned`.
+    /// `live`, `headers`, `estimated`, `learned`, or `reset`: refilled since codex's last reading.
     public var source: String
     public var learned: LearnedCeiling?
     public var usedUnits: Double?
@@ -103,14 +103,11 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
     public var windows: [UsageWindowMeter]
     /// Why there is nothing to show, when `windows` is empty.
     public var unavailable: String?
-    /// Something to say beside the windows, such as one that has reset since the reading.
-    public var note: String?
     public var observedAt: String?
 
-    public init(windows: [UsageWindowMeter], unavailable: String?, note: String? = nil, observedAt: String?) {
+    public init(windows: [UsageWindowMeter], unavailable: String?, observedAt: String?) {
         self.windows = windows
         self.unavailable = unavailable
-        self.note = note
         self.observedAt = observedAt
     }
 }
