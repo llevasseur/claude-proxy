@@ -2,6 +2,13 @@ import SwiftUI
 import WidgetKit
 
 @main
+struct ClaudeUsageBundle: WidgetBundle {
+    var body: some Widget {
+        ClaudeUsageWidget()
+        if #available(iOS 18, *) { ClaudeUsageControl() }
+    }
+}
+
 struct ClaudeUsageWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ClaudeUsage", provider: Provider()) { entry in
@@ -32,6 +39,8 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<Entry>) -> Void) {
         Task {
             let entry = await Self.entry()
+            // Nothing else refreshes the control on a schedule.
+            if #available(iOS 18, *) { ControlCenter.shared.reloadAllControls() }
             // A request, not a promise: iOS decides, and usually takes 15 to 60 minutes.
             completion(Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(15 * 60))))
         }

@@ -1,16 +1,17 @@
 # Claude Usage for iPhone
 
-A small iPhone app and its widgets. They show what [Claude Notch](../notch/README.md) and the
-[Scriptable widget](../widget/README.md) show for Claude: the 5-hour, weekly and Fable usage gauges, plus
-today's and the last seven days' cost. The app is where you set the server's address and see the
-current reading. The widgets come with it.
+A small iPhone app, its widgets and a Control Center button. They show what
+[Claude Notch](../notch/README.md) shows for Claude: the 5-hour, weekly and Fable fuel gauges, plus
+today's and the last seven days' cost. As in Notch, every percentage is what you have **left**. The
+app is where you set the server's address and see the current reading. The rest comes with it.
 
 It reads `GET /api/usage` and `GET /api/trends?days=7` from claude's server and changes nothing
 there.
 
 You need a Mac with Xcode. It was built with Xcode 27.3 and tried in the iOS 27.3 Simulator. It
-is set to accept iOS 17 or newer, but no older version has been tried, and neither has a real
-iPhone.
+is set to accept iOS 17 or newer, but no older version has been tried. The Control Center button
+needs iOS 18. An earlier version, with bars instead of dials, was installed on a real iPhone. The
+dials and the button have only been tried in the Simulator.
 
 ## Try it in the Simulator
 
@@ -29,10 +30,9 @@ Then add the widgets, the same way as on a phone:
 - **Lock Screen:** hold down on the Lock Screen and tap **Customize**. Tap the box for widgets
   and choose **Claude Usage** for the round and rectangular ones. Tap the date above the clock for
   the one-line one. In the Simulator, drag down from the top left corner to see the Lock Screen.
+- **Control Center:** see [below](#the-control-center-button).
 
 ## Put it on your iPhone
-
-Nobody has done this with this app yet, so a step may differ a little from what you see.
 
 First the phone needs a way to reach the Mac. Follow
 ["How the phone reaches the servers"](../widget/README.md#how-the-phone-reaches-the-servers) in the
@@ -73,18 +73,57 @@ line with a name of your own to `Local.xcconfig`:
 **With a free Apple account the app stops opening after 7 days.** Connect the phone and press ▶
 again to renew it. With the paid Apple Developer Program it lasts a year.
 
+### Update it later
+
+1. On the Mac, get the new code: `git checkout main`, then `git pull`.
+2. Connect the phone and unlock it.
+3. Open `ClaudeUsage.xcodeproj` in Xcode, pick your phone at the top and press ▶.
+
+The new version replaces the old one and keeps the address, the saved reading and your widgets.
+
 ## What each size shows
 
 | Size | Shows |
 |---|---|
-| Small | 5h and weekly gauges, today's and 7-day cost |
-| Medium | every window's gauge with time to reset, today's and 7-day cost with request counts |
-| Lock Screen circular | a ring for the window closest to its limit |
-| Lock Screen rectangular | 5h and weekly percent, today's cost |
-| Lock Screen inline | the window closest to its limit and today's cost |
+| App | every window's dial, percent left, pace in words and time to reset; both costs |
+| Small | 5h and weekly dials with percent left and time to reset, today's and 7-day cost |
+| Medium | the same for every window, and the costs with request counts |
+| Lock Screen circular | a mini gauge and percent left for the window closest to its limit |
+| Lock Screen rectangular | 5h and weekly percent left, today's cost |
+| Lock Screen inline | percent left for the window closest to its limit, and today's cost |
+| Control Center button | percent left for the window closest to its limit, and when it was read |
 
-Gauge colors follow the server's pace status: green for safe, yellow for on pace, orange for
-aggressive, red for exhausted. "Today" is the server's day, in Eastern time.
+How to read a dial:
+
+- The needle runs from F, all of the allowance left, to E, none left. Under 10% the percentage
+  gets a decimal.
+- The fuel pump lights up at 10% left or less.
+- The short dotted mark is where the needle will be at the reset if you keep up this pace.
+- The colors are Notch's, darker on a light background: green for safe, teal for on pace, amber
+  for aggressive, red for exhausted. iOS draws the Lock Screen and Control Center in one color.
+
+"Closest to its limit" means the worst pace first, then the least left, as in Notch. "Today" is
+the server's day, in Eastern time.
+
+In the app the needles sweep up from E each time you open it. With **Reduce Motion** on (iPhone
+**Settings**, **Accessibility**, **Motion**) they do not move. Widgets never animate them.
+
+## The Control Center button
+
+To add it (iOS 18 or newer):
+
+1. Swipe down from the top right corner to open Control Center.
+2. Tap **+** in the top left corner, then **Add a Control** at the bottom.
+3. Find **Claude Usage**, or search for it, and tap its fuel pump.
+4. **Make it wider: drag the handle at its bottom right corner to the right.** The smallest size
+   shows only the fuel pump, with no percentage. iOS allows no text there.
+5. Tap an empty spot to finish.
+
+It reads, for example, `Week 79% left` with `Dec 30 14:58` under it. Tapping it opens the app.
+
+**The second line is when the number was read, and it is always there.** iOS does not ask for a new
+number when you open Control Center. The app asks when you open it, and so do the widgets when iOS
+refreshes them, so the button can lag behind. With no saved reading it says "No reading yet".
 
 ## When the server does not answer
 
@@ -94,9 +133,10 @@ when it was read:
 | Size | Sign of a saved reading |
 |---|---|
 | Small, medium | an orange `as of <time>` replaces the "updated" line |
-| Lock Screen circular | a pause mark above the percentage and the time below it |
+| Lock Screen circular | a pause mark beside the percentage and the time below it |
 | Lock Screen rectangular | `as of <time>` on the last line; 5h and weekly share the first |
 | Lock Screen inline | `as of <time>` after the percentage |
+| Control Center button | the date and time it was read, as always |
 
 The rules are the Scriptable widget's:
 
@@ -104,16 +144,19 @@ The rules are the Scriptable widget's:
 - Circular shows only usage, so it is marked only when the usage request failed. The other sizes
   are marked when either request failed, with the older time if both did.
 
-Three things differ from the Scriptable widget:
+These things differ from the Scriptable widget:
 
+- **Percent left, not percent used.** 5% here is nearly empty. 5% there is nearly full.
+- **Dials instead of bars and a ring**, and there is no Control Center button there.
 - **Claude only.** There is no GPT reading, and so no provider name or C mark.
 - **Inline never cuts the time.** iOS puts the date in front of this widget, which leaves little
   room. The widget drops the cost first, then shortens `as of` to `at` (`on` before a date), then
-  drops the window's name.
+  drops the window's name, then the word `left`.
 - **With no saved reading there is no time at all.** Small and medium say "No reading yet" and
   leave the "updated" line out. The Lock Screen sizes show a dash.
 
-The app shows the same reading and also the reason, for example "Server unreachable".
+The app shows the same reading, with its time and the reason (for example "Server unreachable")
+above the dials.
 
 ## Limits
 
@@ -156,11 +199,11 @@ then save an address nothing listens on, such as `http://127.0.0.1:8799`.
 | Folder | Holds |
 |---|---|
 | `App/` | the app's one screen |
-| `Widget/` | the widgets and their layouts |
-| `Shared/` | code both use: loading, saving, and the wording of each size |
+| `Widget/` | the widgets, their layouts and the Control Center button |
+| `Shared/` | code both use: loading, saving, the dial rows, and the wording of each size |
 | `Tests/` | tests of `Shared/`, against Notch's sample server answers |
 | `Config/` | the app's ID, and the settings that let the app and widgets share saved data |
 
-The server client, data models, cost sums, day keys and number formats come from
-[`../notch/Sources/NotchCore`](../notch/Sources/NotchCore). A new Swift file in one of these
-folders joins the project by itself.
+The dials, percent-left sums, server client, data models, cost sums, day keys and number formats
+come from [`../notch/Sources/NotchCore`](../notch/Sources/NotchCore). A new Swift file in one of
+these folders joins the project by itself.

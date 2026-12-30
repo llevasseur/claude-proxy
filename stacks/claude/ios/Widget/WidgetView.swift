@@ -43,9 +43,12 @@ struct SmallView: View {
 
     var body: some View {
         let windows = text.readings.windows.filter { $0.kind == "5h" || $0.kind == "week" }
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             if windows.isEmpty { NoGauges(text: text) }
-            ForEach(windows) { GaugeRow(window: $0, text: text) }
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(windows) { DialColumn(window: $0, text: text, numberSize: 18) }
+            }
+            Spacer(minLength: 0)
             if let today = text.readings.cost(.today), let week = text.readings.cost(.last(days: 7)) {
                 HStack {
                     CostColumn(label: "Today", summary: today)
@@ -53,7 +56,6 @@ struct SmallView: View {
                     CostColumn(label: "7 days", summary: week)
                 }
             }
-            Spacer(minLength: 0)
             ReadingFooter(text: text)
         }
     }
@@ -63,26 +65,40 @@ struct MediumView: View {
     let text: ReadingText
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 5) {
-                    if text.readings.windows.isEmpty { NoGauges(text: text) }
-                    ForEach(text.readings.windows) { GaugeRow(window: $0, text: text) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 8) {
-                    if let today = text.readings.cost(.today), let week = text.readings.cost(.last(days: 7)) {
-                        CostColumn(label: "Today", summary: today, showRequests: true)
-                        CostColumn(label: "7 days", summary: week, showRequests: true)
-                    } else {
-                        Text("No cost yet").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(width: 90, alignment: .leading)
+                if text.readings.windows.isEmpty { NoGauges(text: text) }
+                ForEach(text.readings.windows) { DialColumn(window: $0, text: text, numberSize: 20) }
             }
             Spacer(minLength: 0)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if let today = text.readings.cost(.today), let week = text.readings.cost(.last(days: 7)) {
+                    CostLine(label: "Today", summary: today)
+                    Spacer(minLength: 0)
+                    CostLine(label: "7 days", summary: week)
+                } else {
+                    Text("No cost yet").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+            }
             ReadingFooter(text: text)
         }
+    }
+}
+
+/// `Today $76.88 1K req` on one line.
+private struct CostLine: View {
+    let label: String
+    let summary: CostSummary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(label).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+            Text(Format.usd(summary.cost.total)).font(.system(size: 15, weight: .bold))
+            Text("\(Format.count(summary.requests)) req").font(.system(size: 9)).foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -101,38 +117,34 @@ struct RectangularView: View {
     }
 }
 
-/// A ring for the window closest to its limit. A saved reading adds a pause mark above the
-/// percentage and its time below: shapes and words, because iOS draws this in one tint.
+/// Notch's smallest gauge for the window closest to its limit. A saved reading adds a pause mark
+/// and its time: shapes and words, because iOS draws this in one tint.
 struct CircularView: View {
     let circular: ReadingText.Circular
 
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            Circle().stroke(.primary.opacity(0.3), lineWidth: 4).padding(2)
-            Circle().trim(from: 0, to: circular.fraction)
-                .stroke(.primary, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .padding(2)
-                .widgetAccentable()
-            if let time = circular.staleTime {
-                // The time is the widest line, so it sits near the middle, where the ring is widest.
-                VStack(spacing: -1) {
-                    Image(systemName: "pause.fill").font(.system(size: 8)).accessibilityLabel("Saved reading")
-                    Text(circular.percent).font(.system(size: 14, weight: .bold))
-                    Text(time).font(.system(size: 8, weight: .bold))
+            VStack(spacing: 0) {
+                MiniGauge(left: circular.left, color: .primary, track: .primary.opacity(0.3))
+                    .frame(width: 44, height: 25)
+                    .widgetAccentable()
+                    .accessibilityHidden(true)
+                HStack(spacing: 2) {
+                    if circular.staleTime != nil {
+                        Image(systemName: "pause.fill").font(.system(size: 8)).accessibilityLabel("Saved reading")
+                    }
+                    Text(circular.percent).font(.system(size: 15, weight: .bold))
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 10)
-                .offset(y: -2)
-            } else {
-                Text(circular.percent)
-                    .font(.system(size: 15, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, 10)
+                if let time = circular.staleTime {
+                    Text(time).font(.system(size: 8, weight: .bold))
+                } else if circular.left != nil {
+                    Text("left").font(.system(size: 9, weight: .medium))
+                }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 8)
         }
         .accessibilityElement(children: .combine)
     }

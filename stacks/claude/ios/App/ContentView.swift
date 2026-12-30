@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var readAt = Date()
     @State private var problem: String?
     @State private var isLoading = false
+    /// Drives the needles, which rest at E while this is false.
+    @State private var isOpen = false
     @FocusState private var isEditing: Bool
 
     var body: some View {
@@ -22,8 +24,14 @@ struct ContentView: View {
             .navigationTitle("Claude Usage")
             .refreshable { await refresh() }
         }
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { Task { await refresh() } }
+        .onChange(of: scenePhase, initial: true) { previous, phase in
+            // Reset on the way back in, not on the way out: iOS shows a picture of the screen as it
+            // was left in the app switcher, and a needle at E there would be wrong.
+            if previous == .background { isOpen = false }
+            if phase == .active {
+                isOpen = true
+                Task { await refresh() }
+            }
         }
     }
 
@@ -55,7 +63,10 @@ struct ContentView: View {
             if readings.windows.isEmpty {
                 Text(isLoading ? "Loading…" : text.noGauges).foregroundStyle(.secondary)
             }
-            ForEach(readings.windows) { GaugeRow(window: $0, text: text) }
+            ForEach(Array(readings.windows.enumerated()), id: \.element.id) { index, window in
+                DialRow(window: window, text: text, isOpen: isOpen, index: index)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            }
             if let today = readings.cost(.today), let week = readings.cost(.last(days: 7)) {
                 HStack {
                     CostColumn(label: "Today", summary: today, showRequests: true)
@@ -65,11 +76,16 @@ struct ContentView: View {
             }
             Button("Refresh") { Task { await refresh() } }.disabled(isLoading)
         } header: {
-            Text("Current reading")
-        } footer: {
+            // Above the dials, so an old reading says so without scrolling.
             VStack(alignment: .leading, spacing: 4) {
-                if let footer = text.footer { Text(footer) }
-                if let problem { Text(problem).foregroundStyle(.red) }
+                Text("Current reading")
+                Group {
+                    if let footer = text.footer {
+                        Text(footer).foregroundStyle(readings.staleSince == nil ? Color.secondary : .orange)
+                    }
+                    if let problem { Text(problem).foregroundStyle(.red) }
+                }
+                .font(.footnote)
             }
         }
     }
@@ -92,7 +108,7 @@ struct ContentView: View {
         Task { await refresh() }
     }
 
-    /// Read the server for this screen, then have iOS redraw the widgets.
+    /// Read the server for this screen, then have iOS redraw the widgets and the control.
     private func refresh() async {
         guard let store = ReadingStore.shared else {
             problem = "This build has no shared storage. Check the App Groups capability."
@@ -105,5 +121,6 @@ struct ContentView: View {
         readAt = Date()
         isLoading = false
         WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 18, *) { ControlCenter.shared.reloadAllControls() }
     }
 }
