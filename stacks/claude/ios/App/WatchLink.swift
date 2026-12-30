@@ -49,7 +49,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     // MARK: Background refresh
 
-    /// Listed in `Config/App-Info.plist`. The `?? ""` only satisfies the compiler: an app has an ID.
+    /// Listed in `Config/App-Info.plist`.
     static let refreshID = (Bundle.main.bundleIdentifier ?? "") + ".refresh"
 
     /// Ask iOS to run the app later so the watch gets a newer reading. iOS decides when, or whether.

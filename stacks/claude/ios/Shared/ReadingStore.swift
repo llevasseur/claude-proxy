@@ -2,8 +2,8 @@ import Foundation
 import NotchCore
 
 /// The storage an app and its widget share (an "app group"): the server's address and the last
-/// reading. The iPhone and the watch each have their own. Usage and cost are separate files, so a widget that got only one answer never
-/// overwrites the other with an older copy.
+/// reading. The iPhone and the watch each have their own. Usage and cost are separate files, so a
+/// widget that got only one answer never overwrites the other with an older copy.
 struct ReadingStore: Sendable {
     let folder: URL
 
