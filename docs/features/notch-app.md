@@ -92,6 +92,18 @@ Config lives at `~/Library/Application Support/ClaudeNotch/config.json`:
 `adminPort`, `codexProxyPort` and `codexServerPort`. A login item has only launchd's bare PATH, which is why `path` is written at
 install time.
 
+### Reinstall after a pull
+
+`pnpm notch:auto-install`, run once in the main checkout, writes a `post-merge` hook.
+`pnpm notch:auto-install:off` removes it. With it on, a `git pull` on `main` that changes
+`stacks/claude/notch` runs `pnpm notch:install` in the background and logs to
+`~/Library/Logs/ClaudeNotch/auto-install.log`.
+
+Each install restarts the app and the services it started, which takes the Claude proxy down for
+about 2 to 3 seconds. It does not wait for an idle proxy. A failed build leaves the running app
+alone. What it skips, and the hook setups it refuses, are in the
+[README](../../stacks/claude/notch/README.md#reinstall-after-a-pull).
+
 ## Limits
 
 - It does not supervise net-server or ox-alpha.

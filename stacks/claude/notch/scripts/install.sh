@@ -5,6 +5,15 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 notch="$(cd "$here/.." && pwd)"
+config_dir="$HOME/Library/Application Support/ClaudeNotch"
+
+# One install at a time, by hand or from the pull hook. A second one waits for the first.
+if [ -z "${NOTCH_INSTALL_LOCKED:-}" ]; then
+  mkdir -p "$config_dir"
+  NOTCH_INSTALL_LOCKED=1 exec /usr/bin/lockf -k "$config_dir/install.lock" /bin/bash "$here/install.sh"
+fi
+unset NOTCH_INSTALL_LOCKED
+
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 node_bin="$(command -v node || true)"
@@ -48,8 +57,6 @@ codesign --verify --strict "$dest"
 # PATH for the services: node's and pnpm's directories first, then the invoking shell's PATH,
 # then the system directories. The app launched at login only has the bare launchd PATH.
 path_value="$(dirname "$node_bin"):$(dirname "$pnpm_bin"):$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
-config_dir="$HOME/Library/Application Support/ClaudeNotch"
-mkdir -p "$config_dir"
 "$node_bin" -e '
   const fs = require("node:fs");
   const [file, repoRoot, rawPath] = process.argv.slice(1);
