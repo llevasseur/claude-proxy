@@ -8,7 +8,7 @@ enum ServiceState: Equatable {
     /// `adopted` means something else started it (a zellij pane, say) and this app must not stop it.
     case running(adopted: Bool)
     case stopped
-    /// Switched off by hand, so not started until it is switched on again.
+    /// Switched off by hand.
     case off
     case failed(String)
 }
@@ -43,8 +43,7 @@ final class ServiceSupervisor: ObservableObject {
         }
     }
 
-    /// Stacks whose proxy is switched off. Persisted. Their servers keep running, so the panel can
-    /// still show the last reading.
+    /// Stacks whose proxy is switched off. Persisted; their servers keep running.
     @Published private(set) var proxiesOff: Set<ServiceStack> = []
 
     let proxyPort: Int
@@ -153,8 +152,8 @@ final class ServiceSupervisor: ObservableObject {
         }
     }
 
-    /// Switch one stack's proxy on or off. Off stops it only if this app started it. A client still
-    /// pointed at a stopped proxy gets connection errors; nothing falls back to the provider.
+    /// Off stops the proxy only if this app started it. Its clients then get connection errors;
+    /// nothing falls back to the provider.
     func setProxy(_ stack: ServiceStack, on: Bool) {
         guard on == proxiesOff.contains(stack) else { return }
         if on { proxiesOff.remove(stack) } else { proxiesOff.insert(stack) }
