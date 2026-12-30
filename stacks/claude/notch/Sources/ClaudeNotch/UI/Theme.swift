@@ -16,8 +16,6 @@ enum Theme {
     static let muted = Color.white.opacity(0.55)
     static let faint = Color.white.opacity(0.32)
     static let hairline = Color.white.opacity(0.08)
-    static let track = Color.white.opacity(0.14)
-    static let hub = Color(white: 0.11)
     static let well = Color.white.opacity(0.06)
     static let idle = Color.white.opacity(0.70)
 

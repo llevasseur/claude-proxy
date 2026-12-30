@@ -70,6 +70,15 @@ private func offline(_ saved: Readings) -> ReadingText {
     }
 }
 
+@Suite struct ReopeningTheApp {
+    @Test func yesterdaysReadingIsNotShownAsCurrent() throws {
+        let read = Readings.resolve(
+            usage: try SampleReadings.usage(), trends: try SampleReadings.trends(), saved: .empty, now: at(11, 15, 42))
+        #expect(text(read.asSaved).footer == "as of Dec 11 3:42 PM")
+        #expect(text(Readings.empty.asSaved).footer == nil)
+    }
+}
+
 @Suite struct OneRequestFails {
     @Test func costFailedMarksEverySizeButCircular() throws {
         let mixed = try saved(usage: at(12, 15, 42), trends: at(12, 14, 10))

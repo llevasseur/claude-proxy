@@ -119,6 +119,10 @@ To add it (iOS 18 or newer):
    shows only the fuel pump, with no percentage. iOS allows no text there.
 5. Tap an empty spot to finish.
 
+iOS also offers the button for the two bottom corners of the Lock Screen and, on iPhones that have
+one, the Action button. Expect only the fuel pump there. It still opens the app. Neither place has
+been tried.
+
 It reads, for example, `Week 79% left` with `Dec 30 14:58` under it. Tapping it opens the app.
 
 **The second line is when the number was read, and it is always there.** iOS does not ask for a new

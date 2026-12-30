@@ -135,11 +135,12 @@ struct CircularView: View {
                         Image(systemName: "pause.fill").font(.system(size: 8)).accessibilityLabel("Saved reading")
                     }
                     Text(circular.percent).font(.system(size: 15, weight: .bold))
+                        .accessibilityLabel(circular.left == nil ? "No reading yet" : "\(circular.percent) left")
                 }
                 if let time = circular.staleTime {
                     Text(time).font(.system(size: 8, weight: .bold))
                 } else if circular.left != nil {
-                    Text("left").font(.system(size: 9, weight: .medium))
+                    Text("left").font(.system(size: 9, weight: .medium)).accessibilityHidden(true)
                 }
             }
             .lineLimit(1)

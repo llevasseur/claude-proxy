@@ -28,6 +28,14 @@ struct Readings: Equatable, Sendable {
         [usageStaleSince, trendsFailed ? trends?.at : nil].compactMap { $0 }.min()
     }
 
+    /// The same values marked as saved, for showing them again before the server has answered.
+    var asSaved: Readings {
+        var copy = self
+        copy.usageFailed = true
+        copy.trendsFailed = true
+        return copy
+    }
+
     /// Fresh answers win; a request that failed (nil) falls back to what was saved.
     static func resolve(usage: UsageSnapshot?, trends: [DayDigest]?, saved: Readings, now: Date) -> Readings {
         Readings(

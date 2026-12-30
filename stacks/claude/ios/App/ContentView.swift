@@ -27,7 +27,11 @@ struct ContentView: View {
         .onChange(of: scenePhase, initial: true) { previous, phase in
             // Reset on the way back in, not on the way out: iOS shows a picture of the screen as it
             // was left in the app switcher, and a needle at E there would be wrong.
-            if previous == .background { isOpen = false }
+            if previous == .background {
+                isOpen = false
+                readings = readings.asSaved
+                readAt = Date()
+            }
             if phase == .active {
                 isOpen = true
                 Task { await refresh() }
@@ -86,6 +90,8 @@ struct ContentView: View {
                     if let problem { Text(problem).foregroundStyle(.red) }
                 }
                 .font(.footnote)
+                // iOS 17 and 18 put headers in capitals.
+                .textCase(nil)
             }
         }
     }
