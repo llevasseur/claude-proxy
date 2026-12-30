@@ -67,22 +67,63 @@ struct CollapsedHeadline {
     }
 }
 
+/// What the notch shows once the providers whose proxy is switched off are left out.
+struct VisiblePanels {
+    /// The tabs, in order.
+    var panels: [PanelData]
+    /// The open tab. Nil when every proxy is switched off.
+    var selected: PanelData?
+    var headline: CollapsedHeadline?
+
+    /// `selection` is the remembered tab. When it is hidden the first visible one stands in, and
+    /// the memory is unchanged.
+    init(_ all: [PanelData], switchedOff: Set<UsageProvider>, selection: UsageProvider) {
+        panels = all.filter { !switchedOff.contains($0.provider) }
+        selected = panels.first { $0.provider == selection } ?? panels.first
+        headline = CollapsedHeadline.pick(panels)
+    }
+}
+
+extension UsageProvider {
+    /// The stack whose proxy captures this provider's usage.
+    var stack: ServiceStack {
+        switch self {
+        case .claude: .claude
+        case .gpt: .codex
+        }
+    }
+}
+
+/// `NotchRootView` following the supervisor, so a proxy toggle shows at once.
+struct LiveNotchRootView: View {
+    let controller: NotchController
+    let claude: NotchStore
+    let gpt: NotchStore
+    @ObservedObject var supervisor: ServiceSupervisor
+
+    var body: some View {
+        NotchRootView(
+            controller: controller, claude: claude, gpt: gpt, supervisor: supervisor, usesFixtures: false,
+            switchedOff: Set(UsageProvider.allCases.filter { supervisor.isSwitchedOff($0.stack) }))
+    }
+}
+
 struct NotchRootView: View {
     @ObservedObject var controller: NotchController
     @ObservedObject var claude: NotchStore
     @ObservedObject var gpt: NotchStore
     let supervisor: ServiceSupervisor?
     let usesFixtures: Bool
+    let switchedOff: Set<UsageProvider>
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let panels = [
+        let visible = VisiblePanels([
             PanelData.read(claude, provider: .claude, fixtures: usesFixtures),
             PanelData.read(gpt, provider: .gpt, fixtures: usesFixtures),
-        ]
-        let data = panels.first { $0.provider == controller.provider } ?? panels[0]
-        let headline = CollapsedHeadline.pick(panels)
+        ], switchedOff: switchedOff, selection: controller.provider)
+        let headline = visible.headline
         let g = controller.geometry
         let open = controller.isExpanded
         let ears = headline != nil
@@ -103,7 +144,7 @@ struct NotchRootView: View {
                     .animation(open ? .easeOut(duration: 0.08) : Theme.Motion.contentIn, value: open)
 
                 ExpandedContent(
-                    data: data, panels: panels, provider: $controller.provider, geometry: g, isOpen: open,
+                    data: visible.selected, panels: visible.panels, provider: $controller.provider, geometry: g, isOpen: open,
                     isPinned: controller.isPinned, costRange: costRange, supervisor: supervisor, usesFixtures: usesFixtures,
                     onPin: { [weak controller] in controller?.pin(!(controller?.isPinned ?? false)) }
                 )
@@ -208,7 +249,8 @@ struct CollapsedEars: View {
 
 /// Everything under the shape when it is open, top to bottom.
 struct ExpandedContent: View {
-    let data: PanelData
+    /// Nil when every proxy is switched off.
+    let data: PanelData?
     let panels: [PanelData]
     @Binding var provider: UsageProvider
     let geometry: NotchGeometry
@@ -222,43 +264,55 @@ struct ExpandedContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TopRow(
-                freshness: data.freshness, updatedAt: data.updatedAt, readingAt: data.readingAt,
-                hasReading: data.usage != nil,
-                notchWidth: geometry.notchWidth, isOpen: isOpen, isPinned: isPinned,
+                data: data, notchWidth: geometry.notchWidth, isOpen: isOpen, isPinned: isPinned,
                 supervisor: supervisor, onPin: onPin
             )
             .frame(height: geometry.notchHeight)
 
-            ProviderTabs(panels: panels, selection: $provider)
-                .padding(.top, 4)
-
-            GaugesSection(usage: data.usage, headline: data.headline, isOpen: isOpen, isStale: data.isStale)
-                .padding(.top, 10)
-                // A new identity per provider, so a needle never sweeps from one's reading to the other's.
-                .id(data.provider)
-
-            Rectangle().fill(Theme.hairline).frame(height: 1)
-                .padding(.top, 6)
-                .padding(.bottom, 12)
-
-            CostSection(cost: data.cost, isLoading: data.costIsLoading, error: data.costError, range: $costRange)
-
-            Group {
-                if let supervisor {
-                    LiveServicesFooter(supervisor: supervisor, provider: data.provider)
-                } else {
-                    ServicesFooter(
-                        proxy: usesFixtures ? .running(adopted: false) : .unknown,
-                        server: usesFixtures ? .running(adopted: true) : .unknown,
-                        proxyPort: data.provider == .gpt ? 8026 : 8787,
-                        serverPort: data.provider == .gpt ? 4319 : 8788,
-                        openDashboard: data.provider == .gpt ? nil : {}
-                    )
-                }
+            if let data {
+                usage(data)
+            } else {
+                Text("Every proxy is switched off. To see usage, turn one on in the gear menu, with Manage services on.")
+                    .font(Theme.small)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 106)
             }
-            .padding(.top, 12)
         }
         .padding(.horizontal, Theme.Panel.padding)
         .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private func usage(_ data: PanelData) -> some View {
+        // The tab on screen, which is not the remembered one while that provider is hidden.
+        ProviderTabs(panels: panels, selection: Binding(get: { data.provider }, set: { provider = $0 }))
+            .padding(.top, 4)
+
+        GaugesSection(usage: data.usage, headline: data.headline, isOpen: isOpen, isStale: data.isStale)
+            .padding(.top, 10)
+            // A new identity per provider, so a needle never sweeps from one's reading to the other's.
+            .id(data.provider)
+
+        Rectangle().fill(Theme.hairline).frame(height: 1)
+            .padding(.top, 6)
+            .padding(.bottom, 12)
+
+        CostSection(cost: data.cost, isLoading: data.costIsLoading, error: data.costError, range: $costRange)
+
+        Group {
+            if let supervisor {
+                LiveServicesFooter(supervisor: supervisor, provider: data.provider)
+            } else {
+                ServicesFooter(
+                    proxy: usesFixtures ? .running(adopted: false) : .unknown,
+                    server: usesFixtures ? .running(adopted: true) : .unknown,
+                    proxyPort: data.provider == .gpt ? 8026 : 8787,
+                    serverPort: data.provider == .gpt ? 4319 : 8788,
+                    openDashboard: data.provider == .gpt ? nil : {}
+                )
+            }
+        }
+        .padding(.top, 12)
     }
 }

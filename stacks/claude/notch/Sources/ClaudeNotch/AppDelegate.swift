@@ -5,7 +5,8 @@ import NotchCore
 ///
 /// `--preview` uses fixture state, skips the supervisor, and opens pinned-expanded for
 /// screenshots; `--preview-collapsed` does the same but stays in the idle notch. `--provider gpt` opens on
-/// that tab without changing the remembered one.
+/// that tab without changing the remembered one. With a preview, `--proxy-off gpt` (repeatable) draws
+/// that provider's proxy as switched off.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var stores: [NotchStore] = []
@@ -53,10 +54,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         controller.onOpen = { [weak self] in self?.stores.forEach { $0.panelDidOpen() } }
         controller.onClose = { [weak self] in self?.stores.forEach { $0.panelDidClose() } }
-        controller.install(
-            rootView: NotchRootView(
-                controller: controller, claude: claude, gpt: gpt, supervisor: supervisor, usesFixtures: preview)
-        )
+        if let supervisor {
+            controller.install(
+                rootView: LiveNotchRootView(controller: controller, claude: claude, gpt: gpt, supervisor: supervisor))
+        } else {
+            let off = zip(args, args.dropFirst()).filter { $0.0 == "--proxy-off" }.compactMap { UsageProvider(rawValue: $0.1) }
+            controller.install(
+                rootView: NotchRootView(
+                    controller: controller, claude: claude, gpt: gpt, supervisor: nil, usesFixtures: true,
+                    switchedOff: Set(off)))
+        }
         self.controller = controller
 
         // `--open` starts pinned open on live data, so a snapshot can show real numbers.

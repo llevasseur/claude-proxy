@@ -1,8 +1,8 @@
 import NotchCore
 import SwiftUI
 
-/// Claude and GPT side by side. Each tab carries its own tightest window, so the one not
-/// selected still says how much is left.
+/// Claude and GPT side by side, minus any whose proxy is off. Each tab carries its own tightest
+/// window, so the one not selected still says how much is left.
 struct ProviderTabs: View {
     let panels: [PanelData]
     @Binding var selection: UsageProvider
@@ -13,6 +13,8 @@ struct ProviderTabs: View {
             ForEach(panels, id: \.provider) { panel in
                 let selected = panel.provider == selection
                 Button {
+                    // This tab may be standing in for a hidden one, which stays the remembered choice.
+                    guard !selected else { return }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { selection = panel.provider }
                 } label: {
                     HStack(spacing: 6) {

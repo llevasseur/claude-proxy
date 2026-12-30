@@ -97,6 +97,7 @@ func run() async {
     a.setProxy(.codex, on: false)
     check(nodes(18789) == 0 && a.codexProxy == .off, "B3 switching codex's proxy off stops it: \(a.codexProxy)")
     check(nodes(18787) == 1 && nodes(18788) == 1 && nodes(18790) == 1, "B3 every other service keeps running")
+    check(a.isSwitchedOff(.codex) && !a.isSwitchedOff(.claude), "B3 only codex reads switched off, so only its tab hides")
     a.restart()
     _ = await waitFor(25) { a.proxy == .running(adopted: false) && a.server == .running(adopted: false) && a.codexServer == .running(adopted: false) }
     // Longer than one 10 s tick, which must not bring it back.
@@ -106,6 +107,7 @@ func run() async {
     a.setProxy(.codex, on: true)
     let codexBack = await waitFor(20) { a.codexProxy == .running(adopted: false) }
     check(codexBack && nodes(18789) == 1, "B3 switching it on starts it: \(a.codexProxy)")
+    check(!a.isSwitchedOff(.codex), "B3 codex no longer reads switched off")
 
     // C. stopOwned reaps the whole tree
     check(nodes(18787) == 1 && nodes(18788) == 1, "C  nodes alive before stop")
@@ -142,10 +144,12 @@ func run() async {
     b.setProxy(.codex, on: false)
     try? await Task.sleep(for: .seconds(1))
     check(proxyAdopted && nodes(18789) == 1 && b.codexProxy == .running(adopted: true), "D2 switching off leaves an adopted proxy running: \(b.codexProxy)")
+    check(!b.isSwitchedOff(.codex), "D2 an adopted proxy never reads switched off")
     externalProxy.terminate()
     externalProxy.waitUntilExit()
     let nowOff = await waitFor(15) { b.codexProxy == .off }
     check(nowOff, "D2 once it exits, the proxy reads off: \(b.codexProxy)")
+    check(b.isSwitchedOff(.codex), "D2 once it exits, codex reads switched off")
     b.setProxy(.codex, on: true)
     retire(b)
     external.terminate()
