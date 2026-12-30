@@ -23,10 +23,9 @@ is_ours() {
     [ "$(sed -n 2p "$1")" = "$begin" ] && [ "$(tail -n 1 "$1")" = "$end" ]
 }
 
-# The hook stays a stub, so a pull updates the logic without turning it on again. It checks for
-# a linked worktree itself: hooks are shared, and a worktree's branch may carry another copy of
-# this script. The PATH is the one from the shell that turned it on, because the shell that
-# pulls may have a bare one and install.sh saves its PATH for the services.
+# A stub, so pulls update the logic in place. It skips linked worktrees itself, since hooks are
+# shared and a worktree's branch may carry another copy of this script. It keeps the enabling
+# shell's PATH: the pulling shell's may be bare, and install.sh saves PATH for the services.
 write_stub() {
   cat <<EOF
 #!/bin/bash
@@ -90,7 +89,7 @@ on_merge() {
 
   [ "${1:-0}" != 1 ] || return 0 # a squash merge moves no commit
   [ "$(git symbolic-ref --short -q HEAD || true)" = main ] || return 0
-  # Not installed, or uninstalled since: a pull must not bring it back.
+  # A pull must not install an absent or uninstalled app.
   [ -d "$HOME/Applications/Claude Notch.app" ] || return 0
   local changed=0
   git diff --quiet ORIG_HEAD HEAD -- "$notch_rel" || changed=$?
@@ -100,8 +99,8 @@ on_merge() {
   mkdir -p "$(dirname "$log")" "$state"
   touch "$(git rev-parse --absolute-git-dir)/notch-auto-install.pending"
 
-  # Its own process group, no SIGHUP and no inherited output, so it neither holds up the pull
-  # nor dies with the shell that ran it. lockf waits for an install that is already running.
+  # Detached so it neither holds up the pull nor dies with the shell. lockf waits for a running
+  # install.
   set -m
   (
     trap '' HUP
@@ -111,8 +110,8 @@ on_merge() {
 }
 
 run_install() {
-  # Pulls that arrive during an install all wait here. The first one through installs the
-  # latest checkout for all of them, and the rest find the marker gone.
+  # Of the pulls queued during an install, the first installs the latest checkout and the rest
+  # find the marker gone.
   rm "$(git rev-parse --absolute-git-dir)/notch-auto-install.pending" 2> /dev/null || return 0
   echo "--- $(date '+%Y-%m-%d %H:%M:%S') installing $(git rev-parse --short HEAD)"
   local code=0
