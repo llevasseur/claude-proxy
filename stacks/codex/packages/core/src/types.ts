@@ -43,6 +43,8 @@ export interface SidecarRateLimitWindow {
 
 export interface SidecarRateLimitObservation {
   readonly planType: string | null;
+  /** When the headers arrived. The record's own timestamp is when the response ended. */
+  readonly observedAt?: string;
   readonly primary: SidecarRateLimitWindow;
   readonly secondary: SidecarRateLimitWindow | null;
 }

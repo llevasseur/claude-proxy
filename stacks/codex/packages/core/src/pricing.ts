@@ -83,6 +83,17 @@ export function estimateUsageCost(
   usage: UsageTotals,
   catalogue: Readonly<Record<string, ModelPricing>> = PRICING_CATALOGUE,
 ): CostResult {
+  if (usage.totalTokens === 0) {
+    // Free at any rate, so a refused request for an unknown model leaves the day's cost whole.
+    return Object.freeze({
+      cost: Object.freeze({
+        currency: 'USD',
+        amountUsd: picoUsdToDecimal(0n),
+        catalogueVersion: PRICING_CATALOGUE_VERSION,
+      }),
+      unavailableReason: null,
+    });
+  }
   const modelPricing = catalogue[model];
   if (!modelPricing) {
     return Object.freeze({ cost: null, unavailableReason: Object.freeze({ code: 'unknown-model', model }) });

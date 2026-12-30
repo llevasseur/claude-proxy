@@ -101,6 +101,7 @@ export const SANITIZED_AUDIT_SIDECAR_SCHEMA = Object.freeze({
           required: ['planType', 'primary', 'secondary'],
           properties: {
             planType: { type: ['string', 'null'], minLength: 1 },
+            observedAt: { type: 'string', format: 'date-time' },
             primary: { $ref: '#/properties/rateLimit/anyOf/1/$defs/window' },
             secondary: {
               anyOf: [{ type: 'null' }, { $ref: '#/properties/rateLimit/anyOf/1/$defs/window' }],
@@ -150,6 +151,15 @@ function string(value: unknown, path: string): string {
   if (typeof value !== 'string' || value.length === 0)
     throw new SidecarValidationError(`${path} must be a non-empty string`);
   return value;
+}
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the parser the value is handed to.
+function instant(value: unknown, path: string): string {
+  const text = string(value, path);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(text) || Number.isNaN(Date.parse(text))) {
+    throw new SidecarValidationError(`${path} must be an ISO UTC timestamp`);
+  }
+  return text;
 }
 
 function count(value: unknown, path: string): number {
@@ -251,7 +261,12 @@ function parseRateLimitWindow(value: unknown): SidecarRateLimitObservation['prim
 function parseRateLimitObservation(value: unknown): SidecarRateLimitObservation | null {
   if (value === null || value === undefined) return null;
   const observation = object(value, 'sidecar.rateLimit');
-  exactKeys(observation, ['planType', 'primary', 'secondary'], 'sidecar.rateLimit');
+  // Early records have no `observedAt`.
+  exactKeys(
+    { observedAt: null, ...observation },
+    ['planType', 'observedAt', 'primary', 'secondary'],
+    'sidecar.rateLimit',
+  );
   const planType =
     observation.planType === null || observation.planType === undefined
       ? null
@@ -259,6 +274,9 @@ function parseRateLimitObservation(value: unknown): SidecarRateLimitObservation 
   const secondaryValue = observation.secondary;
   return Object.freeze({
     planType,
+    ...(observation.observedAt === undefined
+      ? null
+      : { observedAt: instant(observation.observedAt, 'sidecar.rateLimit.observedAt') }),
     primary: parseRateLimitWindow(observation.primary),
     secondary: secondaryValue === null || secondaryValue === undefined ? null : parseRateLimitWindow(secondaryValue),
   });
@@ -271,10 +289,7 @@ export function parseSanitizedAuditSidecar(value: unknown): SanitizedAuditSideca
   if (sidecar.schemaVersion !== SANITIZED_AUDIT_SIDECAR_SCHEMA_VERSION) {
     throw new SidecarValidationError('sidecar.schemaVersion is unsupported');
   }
-  const timestamp = string(sidecar.timestamp, 'sidecar.timestamp');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || Number.isNaN(Date.parse(timestamp))) {
-    throw new SidecarValidationError('sidecar.timestamp must be an ISO UTC timestamp');
-  }
+  const timestamp = instant(sidecar.timestamp, 'sidecar.timestamp');
   const endpoint = string(sidecar.endpoint, 'sidecar.endpoint');
   if (!endpoint.startsWith('/')) throw new SidecarValidationError('sidecar.endpoint must start with /');
   const responseStatus = count(sidecar.responseStatus, 'sidecar.responseStatus');

@@ -20,6 +20,7 @@ const HISTORY_DEFAULT_LIMIT = 50;
 const HISTORY_MAX_LIMIT = 200;
 const DIGEST_MAX_DAYS = 365;
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
 
 type ProxyState = 'starting' | 'ready' | 'upstream-error' | 'shutdown';
 
@@ -168,8 +169,8 @@ export class LiveUsageService {
   }
 
   /** Subscription limits, in the shape of claude's `/api/usage`. */
-  usage(): Readonly<{ usage: UsageMeters }> {
-    return Object.freeze({ usage: buildUsageMeters(this.database.latestRateLimit(), this.clock()) });
+  usage(now = this.clock()): Readonly<{ usage: UsageMeters }> {
+    return Object.freeze({ usage: buildUsageMeters(this.database.latestRateLimit(), now) });
   }
 
   /** The trailing `days` report days, in the shape of claude's `/api/trends`. */
@@ -189,7 +190,9 @@ export class LiveUsageService {
 
   async refresh(): Promise<boolean> {
     await this.readProxyStatus();
-    this.usageEvents.publish(this.usage());
+    // Pace moves with the clock, so an exact time would make every pass look like a change.
+    const minute = Math.floor(this.clock().getTime() / MINUTE_MS) * MINUTE_MS;
+    this.usageEvents.publish(this.usage(new Date(minute)));
     return this.events.publish(this.snapshot());
   }
 

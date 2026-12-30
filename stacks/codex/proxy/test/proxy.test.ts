@@ -524,8 +524,10 @@ test('captures rate-limit headers as derived numbers without persisting raw head
   });
   const auditDirectory = join(directory, 'audit');
   const sidecar = parseSanitizedAuditSidecar(JSON.parse(await readFile(await waitForAudit(auditDirectory), 'utf8')));
+  assert.ok(sidecar.rateLimit?.observedAt !== undefined && sidecar.rateLimit.observedAt <= sidecar.timestamp);
   assert.deepEqual(sidecar.rateLimit, {
     planType: 'plus',
+    observedAt: sidecar.rateLimit.observedAt,
     primary: { percentUsed: 42.5, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_500_000 },
     secondary: null,
   });

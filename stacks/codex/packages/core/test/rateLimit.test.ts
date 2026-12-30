@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDayDigests, buildUsageMeters, parseRateLimitHeaders } from '../src/index.ts';
+import { buildDayDigests, buildUsageMeters, estimateUsageCost, parseRateLimitHeaders } from '../src/index.ts';
 import type { SanitizedAuditSidecarV1, SidecarRateLimitObservation } from '../src/types.ts';
 
 const now = new Date('2026-12-30T12:00:00.000Z');
@@ -59,7 +59,15 @@ describe('limit headers', () => {
     ['a zero window length', { ...liveHeaders, 'x-codex-primary-window-minutes': '0' }],
     ['a malformed reset', { ...liveHeaders, 'x-codex-primary-reset-at': '-5' }],
   ])('reads nothing from %s', (_label, headers) => {
-    expect(parseRateLimitHeaders(headers)).toBeNull();
+    const lone = { ...headers, 'x-codex-secondary-used-percent': '' };
+    expect(parseRateLimitHeaders(lone)).toBeNull();
+  });
+
+  it('keeps a lone secondary window', () => {
+    expect(parseRateLimitHeaders({ ...liveHeaders, 'x-codex-primary-used-percent': '' })).toMatchObject({
+      primary: { percentUsed: 10, limitWindowSeconds: 604_800 },
+      secondary: null,
+    });
   });
 });
 
@@ -153,9 +161,8 @@ describe('day digests', () => {
     expect(digest?.cost.total).toBe(0);
   });
 
-  it('does not call a refused request unpriced', () => {
+  it('prices a refused request at nothing, whatever its model', () => {
     const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0, totalTokens: 0 };
-    const refused = { ...event('2026-12-30T15:00:00.000Z', 'gpt-99', null), responseStatus: 429, usage };
-    expect(buildDayDigests([refused])[0]).toMatchObject({ requestCount: 1, unpricedRequests: 0 });
+    expect(estimateUsageCost('gpt-99', usage)).toMatchObject({ cost: { amountUsd: '0.000000' } });
   });
 });

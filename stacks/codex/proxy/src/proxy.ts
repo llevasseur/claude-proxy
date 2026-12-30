@@ -109,6 +109,7 @@ function proxyRequest(
     },
     (upstreamResponse) => {
       void status.write('ready').catch((error) => safeError(logger, 'status-write-failed', error));
+      const headersAt = new Date().toISOString();
       const responseChunks: Buffer[] = [];
       const upstreamContentType = contentType(upstreamResponse).toLowerCase();
       const isJson = observesResponses && upstreamContentType.includes('application/json');
@@ -125,7 +126,8 @@ function proxyRequest(
       publishObservation = (): void => {
         if (published || !requestModel) return;
         const responseStatus = upstreamResponse.statusCode ?? 502;
-        const rateLimit = rateLimitObservationFromHeaders(upstreamResponse.headers);
+        const limits = rateLimitObservationFromHeaders(upstreamResponse.headers);
+        const rateLimit = limits === null ? null : { ...limits, observedAt: headersAt };
         const identity =
           sseObserver?.finish() ??
           (isJson ? jsonResponseIdentity(Buffer.concat(responseChunks)) : null) ??

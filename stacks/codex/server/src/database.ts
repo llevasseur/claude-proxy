@@ -20,8 +20,8 @@ import {
 const runtimeRequire = createRequire(import.meta.url);
 const { DatabaseSync } = runtimeRequire('node:sqlite') as typeof import('node:sqlite');
 
-const SCHEMA_VERSION = 3;
-const MIGRATION = readFileSync(new URL('../migrations/003-car-reprice.sql', import.meta.url), 'utf8');
+const SCHEMA_VERSION = 4;
+const MIGRATION = readFileSync(new URL('../migrations/004-gpt-6-reprice.sql', import.meta.url), 'utf8');
 
 interface VersionRow {
   readonly user_version: number;
@@ -257,18 +257,21 @@ export class UsageDatabase {
     return selectByModels(rows, models);
   }
 
-  /** The newest record that carried limit headers, or null when none has. */
+  /**
+   * The newest limit reading, or null when no record carried one. Ordered by when the headers
+   * arrived: a long stream finishes after newer, shorter requests.
+   */
   latestRateLimit(): Readonly<{ timestamp: string; rateLimit: SidecarRateLimitObservation }> | null {
     const row = this.database
       .prepare(
         `SELECT sidecar_json FROM usage_records
          WHERE json_extract(sidecar_json, '$.rateLimit') IS NOT NULL
-         ORDER BY event_timestamp DESC LIMIT 1`,
+         ORDER BY coalesce(json_extract(sidecar_json, '$.rateLimit.observedAt'), event_timestamp) DESC LIMIT 1`,
       )
       .get();
     if (row === undefined) return null;
     const { timestamp, rateLimit } = parseSanitizedAuditSidecar(JSON.parse(String(row.sidecar_json)));
-    return rateLimit === null ? null : Object.freeze({ timestamp, rateLimit });
+    return rateLimit === null ? null : Object.freeze({ timestamp: rateLimit.observedAt ?? timestamp, rateLimit });
   }
 
   summary(now: Date, reportTimezone: string): TodaySummary {
@@ -303,7 +306,16 @@ export class UsageDatabase {
 }
 
 function open(path: string): InstanceType<typeof DatabaseSync> {
-  return new DatabaseSync(path);
+  const database = new DatabaseSync(path);
+  // A second server on the same file, such as a zellij pane on another port, waits its turn.
+  database.exec('PRAGMA busy_timeout = 2000');
+  return database;
+}
+
+/** Another connection held the file past the busy timeout. Extended codes keep 5 in the low byte. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by definition.
+export function isDatabaseBusy(error: unknown): boolean {
+  return error instanceof Error && 'errcode' in error && (Number(error.errcode) & 0xff) === 5;
 }
 
 function userVersion(database: InstanceType<typeof DatabaseSync>): number {

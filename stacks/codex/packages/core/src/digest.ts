@@ -56,8 +56,7 @@ function add(totals: Totals, event: SanitizedAuditSidecarV1): void {
   totals.output += usage.outputTokens;
   totals.models.set(event.model, (totals.models.get(event.model) ?? 0) + 1);
   if (event.cost === null) {
-    // A refused request spent nothing, so no price is missing.
-    if (usage.totalTokens > 0) totals.unpriced += 1;
+    totals.unpriced += 1;
     return;
   }
   const amount = Number(event.cost.amountUsd);

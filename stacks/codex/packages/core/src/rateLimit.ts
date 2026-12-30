@@ -31,17 +31,19 @@ function headerWindow(headers: HeaderMap, position: 'primary' | 'secondary'): Si
 }
 
 /**
- * The derived numbers of one response's limit headers, or null when no usable primary window
- * is present. Malformed input is absent, never a guess. Header names must be lowercase.
+ * The derived numbers of one response's limit headers, or null when no usable window is
+ * present. A lone secondary window is kept as the primary: windows are told apart by length. Malformed input is absent, never a guess. Header names must be lowercase.
  */
 export function parseRateLimitHeaders(headers: HeaderMap): SidecarRateLimitObservation | null {
   const primary = headerWindow(headers, 'primary');
-  if (primary === null) return null;
+  const secondary = headerWindow(headers, 'secondary');
+  const first = primary ?? secondary;
+  if (first === null) return null;
   const planType = headers['x-codex-plan-type']?.trim();
   return Object.freeze({
     planType: planType === undefined || planType.length === 0 ? null : planType,
-    primary,
-    secondary: headerWindow(headers, 'secondary'),
+    primary: first,
+    secondary: primary === null ? null : secondary,
   });
 }
 

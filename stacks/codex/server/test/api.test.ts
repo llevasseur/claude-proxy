@@ -40,7 +40,7 @@ describe('Bike API', () => {
       ready: true,
       server: { status: 'ready' },
       proxy: { status: 'healthy', state: 'ready' },
-      database: { status: 'ready', schemaVersion: 3 },
+      database: { status: 'ready', schemaVersion: 4 },
       ingest: { rejectedSidecars: 0 },
       sse: { subscribers: 0 },
     });
@@ -124,6 +124,9 @@ describe('Bike API', () => {
       await writeSidecar(path, 'a.audit.json', newer);
       await writeSidecar(path, 'b.audit.json', older);
       await writeSidecar(path, 'c.audit.json', sidecar('headerless', '2026-08-19T17:30:00.000Z'));
+      // A long stream: its limits predate the newer request's, though it finished later.
+      const stale = { ...observation(5), observedAt: '2026-08-19T16:30:00.000Z' };
+      await writeSidecar(path, 'e.audit.json', sidecar('slow', '2026-08-19T17:40:00.000Z', { rateLimit: stale }));
     });
     const body = await fetch(`${origin}/api/usage`).then((response) => response.json());
     expect(body).toMatchObject({
@@ -145,6 +148,40 @@ describe('Bike API', () => {
     await readUntil('"utilization":0.4');
     expect(received).toContain('event: update');
     await reader?.cancel();
+  });
+
+  test('an idle server does not push an update on every pass', async () => {
+    const temporary = await temporaryDirectory();
+    const observation = {
+      planType: 'plus',
+      primary: { percentUsed: 25, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_170_000 },
+      secondary: null,
+    };
+    await writeSidecar(
+      temporary.path,
+      'a.audit.json',
+      sidecar('a', '2026-08-19T17:00:00.000Z', { rateLimit: observation }),
+    );
+    let ms = Date.parse('2026-08-19T18:00:05.000Z');
+    const service = new LiveUsageService(config(temporary.path), () => new Date(ms));
+    const { host, port } = await service.start();
+    const reader = (await fetch(`http://${host}:${port}/api/usage/stream`)).body?.getReader();
+    for (let pass = 0; pass < 4; pass += 1) {
+      ms += 5000;
+      await service.reconcile();
+    }
+    ms += 60_000;
+    await service.reconcile();
+    await service.close();
+    let received = '';
+    const decoder = new TextDecoder();
+    for (;;) {
+      const chunk = await reader?.read();
+      if (chunk === undefined || chunk.done) break;
+      received += decoder.decode(chunk.value);
+    }
+    await temporary.cleanup();
+    expect(received.match(/event: update/g)).toHaveLength(1);
   });
 
   test('says why there are no limits before any request carried them', async () => {
