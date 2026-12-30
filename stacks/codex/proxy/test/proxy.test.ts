@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { parseSanitizedAuditSidecar } from '../../packages/core/src/index.ts';
+import { PRICING_CATALOGUE_VERSION, parseSanitizedAuditSidecar } from '../../packages/core/src/index.ts';
 import type { ProxyConfig } from '../src/config.ts';
 import { type ProxyLogger, shutdownOnSignal, startProxy } from '../src/proxy.ts';
 
@@ -322,7 +322,7 @@ test('records normalized token and cost data for JSON Responses without retainin
   assert.deepEqual(sidecar.cost, {
     currency: 'USD',
     amountUsd: '1.687500',
-    catalogueVersion: '2026-08-22',
+    catalogueVersion: PRICING_CATALOGUE_VERSION,
   });
 
   const artifacts = await Promise.all(
@@ -486,6 +486,96 @@ test('extracts final SSE usage across wire chunks and makes unknown-model cost u
   });
   assert.equal(sidecar.cost, null);
   assert.deepEqual(sidecar.costUnavailableReason, { code: 'unknown-model', model: 'future-model' });
+});
+
+test('captures rate-limit headers as derived numbers without persisting raw header values', async () => {
+  const directory = await temporaryDirectory();
+  const upstream = createServer((_incoming, response) => {
+    response.sendDate = false;
+    response.writeHead(200, {
+      'content-type': 'application/json',
+      'x-request-id': 'req-rl-1',
+      'x-codex-plan-type': 'plus',
+      'x-codex-primary-used-percent': '42.5',
+      'x-codex-primary-window-minutes': '300',
+      'x-codex-primary-reset-at': '1787500000',
+      'x-codex-secondary-used-percent': '0',
+      'x-codex-secondary-window-minutes': '0',
+      'x-codex-secondary-reset-at': '',
+      connection: 'close',
+    });
+    response.end(
+      JSON.stringify({
+        object: 'response',
+        model: 'gpt-5',
+        usage: { input_tokens: 12, output_tokens: 4, total_tokens: 16 },
+      }),
+    );
+  });
+  const upstreamPort = await listen(upstream);
+  const proxy = await fixtureProxy(upstreamPort, directory);
+  const body = Buffer.from(JSON.stringify({ model: 'gpt-5', input: 'private prompt' }));
+  await clientRequest({
+    port: proxy.port,
+    method: 'POST',
+    path: '/backend-api/codex/responses',
+    headers: { 'content-type': 'application/json', 'content-length': String(body.length) },
+    body,
+  });
+  const auditDirectory = join(directory, 'audit');
+  const sidecar = parseSanitizedAuditSidecar(JSON.parse(await readFile(await waitForAudit(auditDirectory), 'utf8')));
+  assert.ok(sidecar.rateLimit?.observedAt !== undefined && sidecar.rateLimit.observedAt <= sidecar.timestamp);
+  assert.deepEqual(sidecar.rateLimit, {
+    planType: 'plus',
+    observedAt: sidecar.rateLimit.observedAt,
+    primary: { percentUsed: 42.5, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_500_000 },
+    secondary: null,
+  });
+  for (const artifact of await Promise.all(
+    (await readdir(auditDirectory)).map((name) => readFile(join(auditDirectory, name), 'utf8')),
+  )) {
+    for (const marker of ['used-percent', 'window-minutes', 'reset-at', 'private prompt'])
+      assert.equal(artifact.includes(marker), false);
+  }
+});
+
+test('records the limits a refused request reports, and nothing for a refusal without them', async () => {
+  const directory = await temporaryDirectory();
+  const limits = {
+    'x-codex-plan-type': 'plus',
+    'x-codex-primary-used-percent': '100',
+    'x-codex-primary-window-minutes': '300',
+    'x-codex-primary-reset-at': '1787500000',
+  };
+  let refusals = 0;
+  const upstream = createServer((_incoming, response) => {
+    refusals += 1;
+    if (refusals === 2) for (const [name, value] of Object.entries(limits)) response.setHeader(name, value);
+    response.writeHead(429, { 'content-type': 'application/json' });
+    response.end('{"error":{"message":"private refusal"}}');
+  });
+  const proxy = await fixtureProxy(await listen(upstream), directory);
+  const body = Buffer.from(JSON.stringify({ model: 'gpt-5', input: 'private prompt' }));
+  const send = () =>
+    clientRequest({
+      port: proxy.port,
+      method: 'POST',
+      path: '/backend-api/codex/responses',
+      headers: { 'content-type': 'application/json', 'content-length': String(body.length) },
+      body,
+    });
+  await send();
+  assert.equal((await send()).body.toString(), '{"error":{"message":"private refusal"}}');
+
+  const auditDirectory = join(directory, 'audit');
+  const text = await readFile(await waitForAudit(auditDirectory), 'utf8');
+  assert.equal((await readdir(auditDirectory)).length, 1);
+  assert.equal(text.includes('private'), false);
+  const sidecar = parseSanitizedAuditSidecar(JSON.parse(text));
+  assert.equal(sidecar.responseStatus, 429);
+  assert.equal(sidecar.model, 'gpt-5');
+  assert.equal(sidecar.usage.totalTokens, 0);
+  assert.equal(sidecar.rateLimit?.primary.percentUsed, 100);
 });
 
 test('passes malformed Responses and abrupt upstream disconnects without publishing sidecars', async () => {

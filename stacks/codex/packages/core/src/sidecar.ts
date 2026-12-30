@@ -1,4 +1,10 @@
-import type { CostUnavailableReason, PricedCost, SanitizedAuditSidecarV1, UsageTotals } from './types.ts';
+import type {
+  CostUnavailableReason,
+  PricedCost,
+  SanitizedAuditSidecarV1,
+  SidecarRateLimitObservation,
+  UsageTotals,
+} from './types.ts';
 
 const TOP_LEVEL_KEYS = [
   'schemaVersion',
@@ -12,6 +18,7 @@ const TOP_LEVEL_KEYS = [
   'cost',
   'costUnavailableReason',
 ] as const;
+const ALLOWED_TOP_LEVEL_KEYS = [...TOP_LEVEL_KEYS, 'rateLimit'] as const;
 const USAGE_KEYS = [
   'inputTokens',
   'cachedInputTokens',
@@ -85,6 +92,36 @@ export const SANITIZED_AUDIT_SIDECAR_SCHEMA = Object.freeze({
         },
       ],
     },
+    rateLimit: {
+      anyOf: [
+        { type: 'null' },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['planType', 'primary', 'secondary'],
+          properties: {
+            planType: { type: ['string', 'null'], minLength: 1 },
+            observedAt: { type: 'string', format: 'date-time' },
+            primary: { $ref: '#/properties/rateLimit/anyOf/1/$defs/window' },
+            secondary: {
+              anyOf: [{ type: 'null' }, { $ref: '#/properties/rateLimit/anyOf/1/$defs/window' }],
+            },
+          },
+          $defs: {
+            window: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['percentUsed', 'limitWindowSeconds', 'resetAtEpochSeconds'],
+              properties: {
+                percentUsed: { type: 'number', minimum: 0, maximum: 100 },
+                limitWindowSeconds: { type: 'integer', minimum: 1 },
+                resetAtEpochSeconds: { type: ['integer', 'null'], minimum: 0 },
+              },
+            },
+          },
+        },
+      ],
+    },
   },
   oneOf: [
     { properties: { cost: { type: 'object' }, costUnavailableReason: { type: 'null' } } },
@@ -116,11 +153,27 @@ function string(value: unknown, path: string): string {
   return value;
 }
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the parser the value is handed to.
+function instant(value: unknown, path: string): string {
+  const text = string(value, path);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(text) || Number.isNaN(Date.parse(text))) {
+    throw new SidecarValidationError(`${path} must be an ISO UTC timestamp`);
+  }
+  return text;
+}
+
 function count(value: unknown, path: string): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0) {
     throw new SidecarValidationError(`${path} must be a non-negative safe integer`);
   }
   return value as number;
+}
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the parser the value is handed to.
+function positiveCount(value: unknown, path: string): number {
+  const parsed = count(value, path);
+  if (parsed === 0) throw new SidecarValidationError(`${path} must be positive`);
+  return parsed;
 }
 
 function parseUsage(value: unknown): UsageTotals {
@@ -184,16 +237,59 @@ function parseReason(value: unknown): CostUnavailableReason | null {
   throw new SidecarValidationError('sidecar.costUnavailableReason.code is invalid');
 }
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the parser the value is handed to.
+function parseRateLimitWindow(value: unknown): SidecarRateLimitObservation['primary'] {
+  const window = object(value, 'sidecar.rateLimit');
+  exactKeys(window, ['percentUsed', 'limitWindowSeconds', 'resetAtEpochSeconds'], 'sidecar.rateLimit.window');
+  const percentUsed = window.percentUsed;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- validating the stored JSON is this function's job.
+  if (typeof percentUsed !== 'number' || !Number.isFinite(percentUsed) || percentUsed < 0 || percentUsed > 100) {
+    throw new SidecarValidationError('sidecar.rateLimit percentUsed must be a number between 0 and 100');
+  }
+  const resetAtEpochSeconds =
+    window.resetAtEpochSeconds === null
+      ? null
+      : count(window.resetAtEpochSeconds, 'sidecar.rateLimit.resetAtEpochSeconds');
+  return Object.freeze({
+    percentUsed,
+    limitWindowSeconds: positiveCount(window.limitWindowSeconds, 'sidecar.rateLimit.limitWindowSeconds'),
+    resetAtEpochSeconds,
+  });
+}
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the parser the value is handed to.
+function parseRateLimitObservation(value: unknown): SidecarRateLimitObservation | null {
+  if (value === null || value === undefined) return null;
+  const observation = object(value, 'sidecar.rateLimit');
+  // Early records have no `observedAt`.
+  exactKeys(
+    { observedAt: null, ...observation },
+    ['planType', 'observedAt', 'primary', 'secondary'],
+    'sidecar.rateLimit',
+  );
+  const planType =
+    observation.planType === null || observation.planType === undefined
+      ? null
+      : string(observation.planType, 'sidecar.rateLimit.planType');
+  const secondaryValue = observation.secondary;
+  return Object.freeze({
+    planType,
+    ...(observation.observedAt === undefined
+      ? null
+      : { observedAt: instant(observation.observedAt, 'sidecar.rateLimit.observedAt') }),
+    primary: parseRateLimitWindow(observation.primary),
+    secondary: secondaryValue === null || secondaryValue === undefined ? null : parseRateLimitWindow(secondaryValue),
+  });
+}
+
 export function parseSanitizedAuditSidecar(value: unknown): SanitizedAuditSidecarV1 {
   const sidecar = object(value, 'sidecar');
-  exactKeys(sidecar, TOP_LEVEL_KEYS, 'sidecar');
+  // Records written before limits were captured have no `rateLimit` key at all.
+  exactKeys({ rateLimit: null, ...sidecar }, ALLOWED_TOP_LEVEL_KEYS, 'sidecar');
   if (sidecar.schemaVersion !== SANITIZED_AUDIT_SIDECAR_SCHEMA_VERSION) {
     throw new SidecarValidationError('sidecar.schemaVersion is unsupported');
   }
-  const timestamp = string(sidecar.timestamp, 'sidecar.timestamp');
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(timestamp) || Number.isNaN(Date.parse(timestamp))) {
-    throw new SidecarValidationError('sidecar.timestamp must be an ISO UTC timestamp');
-  }
+  const timestamp = instant(sidecar.timestamp, 'sidecar.timestamp');
   const endpoint = string(sidecar.endpoint, 'sidecar.endpoint');
   if (!endpoint.startsWith('/')) throw new SidecarValidationError('sidecar.endpoint must start with /');
   const responseStatus = count(sidecar.responseStatus, 'sidecar.responseStatus');
@@ -216,5 +312,6 @@ export function parseSanitizedAuditSidecar(value: unknown): SanitizedAuditSideca
     usage: parseUsage(sidecar.usage),
     cost,
     costUnavailableReason,
+    rateLimit: parseRateLimitObservation(sidecar.rateLimit),
   });
 }

@@ -44,6 +44,10 @@ processes are not wanted. Neither layout is a second layout *for the same stack*
 rule above is intact — a consumer pane crosses stacks, and the thing it forbids is
 splitting one stack's processes in two.
 
+Claude Notch starts claude's and codex's proxy and server at login. Those two launchers ask it
+to release their own stack's ports first; see
+[its README](../stacks/claude/notch/README.md#handing-the-ports-to-zellij).
+
 ## The defaults
 
 These are the ports the code actually binds today, read from source rather than from a

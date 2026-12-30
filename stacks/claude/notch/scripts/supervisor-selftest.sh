@@ -1,5 +1,6 @@
 #!/bin/bash
-# Exercises ServiceSupervisor against a fake repo, a fake `pnpm` and spare ports (18787, 18788),
+# Exercises ServiceSupervisor against a fake repo, a fake `pnpm` and spare ports (18787 to
+# 18790),
 # under a scratch HOME. It proves adoption, restart, give-up and that stopOwned reaps the
 # grandchildren of a process group. Nothing real is started, stopped or written: the real
 # config, logs, login items and the default ports are not touched (phase F only probes them).
@@ -25,6 +26,8 @@ cat > "$work/bin/pnpm" <<'SH'
 case "$*" in
   *claude-server*) port=$CLAUDE_SERVER_PORT ;;
   *claude-proxy*) port=$CLAUDE_PROXY_PORT ;;
+  *codex-server*) port=$CODEX_SERVER_PORT ;;
+  *codex-proxy*) port=$CODEX_PROXY_PORT ;;
   *) port=$ADMIN_PORT ;;
 esac
 if [ -f "$FAKE_DIR/fail" ]; then echo "boom: simulated crash"; exit 1; fi

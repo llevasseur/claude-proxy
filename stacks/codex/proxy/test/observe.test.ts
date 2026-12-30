@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { jsonResponseIdentity, makeSidecar, responsesRequestModel, SseResponseObserver } from '../src/observe.ts';
+import {
+  jsonResponseIdentity,
+  makeSidecar,
+  rateLimitObservationFromHeaders,
+  responsesRequestModel,
+  SseResponseObserver,
+} from '../src/observe.ts';
 
 const usage = {
   input_tokens: 100,
@@ -71,5 +77,64 @@ test('ignores malformed usage and prices unknown models as unavailable', () => {
       timestamp: '2026-08-19T12:00:00.000Z',
     }).costUnavailableReason,
     { code: 'unknown-model', model: 'future-model' },
+  );
+});
+
+test('derives a rate-limit observation from response headers without keeping raw header values', () => {
+  const headers = {
+    'x-codex-primary-used-percent': '42.5',
+    'X-Codex-Primary-Window-Minutes': '300',
+    'x-codex-primary-reset-at': '1787500000',
+    'x-codex-secondary-used-percent': '10',
+    'x-codex-secondary-window-minutes': '10080',
+    'x-codex-secondary-reset-at': '1788000000',
+    'x-request-id': 'req-1',
+  };
+  const observation = rateLimitObservationFromHeaders(headers);
+  assert.deepEqual(observation, {
+    planType: null,
+    primary: { percentUsed: 42.5, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_500_000 },
+    secondary: { percentUsed: 10, limitWindowSeconds: 604_800, resetAtEpochSeconds: 1_788_000_000 },
+  });
+
+  const sidecar = makeSidecar({
+    endpoint: '/backend-api/codex/responses',
+    responseStatus: 200,
+    requestId: 'req-1',
+    identity: {
+      model: 'gpt-5',
+      usage: {
+        inputTokens: 100,
+        cachedInputTokens: 40,
+        outputTokens: 30,
+        reasoningOutputTokens: 20,
+        totalTokens: 130,
+      },
+    },
+    recordId: 'record-2',
+    timestamp: '2026-08-19T12:00:00.000Z',
+    rateLimit: observation,
+  });
+  assert.deepEqual(sidecar.rateLimit, observation);
+  assert.equal(JSON.stringify(sidecar).includes('window-minutes'), false);
+});
+
+test('passes x-codex-plan-type through as planType and stays null without it', () => {
+  const windowHeaders = {
+    'x-codex-primary-used-percent': '1',
+    'x-codex-primary-window-minutes': '10080',
+    'x-codex-primary-reset-at': '1788140615',
+  };
+  assert.equal(rateLimitObservationFromHeaders({ ...windowHeaders, 'X-Codex-Plan-Type': 'plus' })?.planType, 'plus');
+  assert.equal(rateLimitObservationFromHeaders(windowHeaders)?.planType, null);
+});
+
+test('drops malformed or absent header families instead of guessing', () => {
+  assert.equal(rateLimitObservationFromHeaders({}), null);
+  assert.equal(rateLimitObservationFromHeaders({ 'x-codex-primary-used-percent': '101' }), null);
+  assert.equal(rateLimitObservationFromHeaders({ 'x-codex-primary-used-percent': '10' }), null);
+  assert.deepEqual(
+    rateLimitObservationFromHeaders({ 'x-codex-primary-used-percent': '0', 'x-codex-primary-window-minutes': '0' }),
+    null,
   );
 });

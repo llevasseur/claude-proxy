@@ -7,6 +7,7 @@ import SwiftUI
 struct TopRow: View {
     let freshness: Freshness
     let updatedAt: Date?
+    let readingAt: Date?
     let hasReading: Bool
     let notchWidth: CGFloat
     let isOpen: Bool
@@ -19,10 +20,14 @@ struct TopRow: View {
             Group {
                 if isOpen {
                     TimelineView(.periodic(from: .now, by: 15)) { ctx in
-                        FreshnessLabel(freshness: freshness, updatedAt: updatedAt, hasReading: hasReading, now: ctx.date)
+                        FreshnessLabel(
+                            freshness: freshness, updatedAt: updatedAt, readingAt: readingAt, hasReading: hasReading,
+                            now: ctx.date)
                     }
                 } else {
-                    FreshnessLabel(freshness: freshness, updatedAt: updatedAt, hasReading: hasReading, now: Date())
+                    FreshnessLabel(
+                        freshness: freshness, updatedAt: updatedAt, readingAt: readingAt, hasReading: hasReading,
+                        now: Date())
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,10 +56,17 @@ struct TopRow: View {
 private struct FreshnessLabel: View {
     let freshness: Freshness
     let updatedAt: Date?
+    /// Set when a live server can still be holding an old measurement.
+    let readingAt: Date?
     let hasReading: Bool
     let now: Date
 
+    private static let currentFor: TimeInterval = 300
+
     private var content: (Color, String) {
+        if case .offline = freshness {} else if let readingAt, now.timeIntervalSince(readingAt) > Self.currentFor {
+            return (Theme.signal, "last request \(Numbers.ago(readingAt, now: now))")
+        }
         switch freshness {
         case .loading:
             return (Theme.faint, "connecting…")
@@ -64,7 +76,7 @@ private struct FreshnessLabel: View {
             return (Theme.signal, updatedAt.map { "updated \(Numbers.ago($0, now: now))" } ?? "polling")
         case let .offline(since):
             guard hasReading else { return (Theme.bad, "server offline") }
-            return (Theme.bad, "server offline · reading from \(Numbers.ago(updatedAt ?? since, now: now))")
+            return (Theme.bad, "server offline · reading from \(Numbers.ago(readingAt ?? updatedAt ?? since, now: now))")
         }
     }
 

@@ -15,12 +15,12 @@ enum Probe {
 
     static func answers(_ kind: ServiceKind, port: Int) async -> Bool {
         switch kind {
-        case .server:
+        case .server, .codexServer:
             // The dashboard server has a real health route; anything but a 2xx means not ready.
             return await http("http://127.0.0.1:\(port)/api/health", accepting: 200 ..< 300)
-        case .proxy:
-            // The proxy has no health route of its own: a HEAD is forwarded upstream and a GET is
-            // a proxied request. A TCP connect is the only probe that never reaches Anthropic.
+        case .proxy, .codexProxy:
+            // Neither proxy has a health route of its own: a HEAD is forwarded upstream and a GET is
+            // a proxied request. A TCP connect is the only probe that never reaches the provider.
             return await Task.detached { tcpConnect(port: port) }.value
         case .admin:
             // Vite binds `localhost`, which may be ::1 only, so let URLSession try both.

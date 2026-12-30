@@ -1,8 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { ResolvedCalendarRange } from '@agent-proxy/codex-core';
-import { aggregateDailyBuckets, aggregateRangeFromBuckets, resolveCalendarRange } from '@agent-proxy/codex-core';
+import type { DayDigest, ResolvedCalendarRange, UsageMeters } from '@agent-proxy/codex-core';
+import {
+  aggregateDailyBuckets,
+  aggregateRangeFromBuckets,
+  buildDayDigests,
+  buildUsageMeters,
+  formatReportDate,
+  getTodayWindow,
+  resolveCalendarRange,
+} from '@agent-proxy/codex-core';
 import type { ServerConfig } from './config.ts';
 import { UsageDatabase } from './database.ts';
 import { EventHub } from './events.ts';
@@ -10,6 +18,9 @@ import { SidecarIngestor } from './ingest.ts';
 
 const HISTORY_DEFAULT_LIMIT = 50;
 const HISTORY_MAX_LIMIT = 200;
+const DIGEST_MAX_DAYS = 365;
+const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
 
 type ProxyState = 'starting' | 'ready' | 'upstream-error' | 'shutdown';
 
@@ -44,6 +55,21 @@ function pagination(searchParams: URLSearchParams): Readonly<{ limit: number; of
   return Object.freeze({ limit, offset });
 }
 
+function digestDays(searchParams: URLSearchParams): number {
+  const raw = searchParams.get('days');
+  const days = raw === null ? 1 : Number(raw);
+  if (!Number.isSafeInteger(days) || days < 1 || days > DIGEST_MAX_DAYS) {
+    throw new BadRequestError(`days must be an integer between 1 and ${DIGEST_MAX_DAYS}`);
+  }
+  return days;
+}
+
+/** The report day `days - 1` before today, by calendar arithmetic so a clock change cannot shift it. */
+function firstReportDay(todayStart: Date, days: number, reportTimezone: string): string {
+  const today = new Date(`${formatReportDate(todayStart.getTime(), reportTimezone)}T00:00:00.000Z`);
+  return new Date(today.getTime() - (days - 1) * DAY_MS).toISOString().slice(0, 10);
+}
+
 function resolveRange(searchParams: URLSearchParams, now: Date, reportTimezone: string): ResolvedCalendarRange {
   return resolveCalendarRange(
     calendarParameter(searchParams, 'from'),
@@ -66,6 +92,7 @@ function validProxyStatus(value: unknown): value is ProxyStatusFile {
 export class LiveUsageService {
   private readonly database: UsageDatabase;
   private readonly events = new EventHub();
+  private readonly usageEvents = new EventHub<Readonly<{ usage: UsageMeters }>>();
   private readonly ingestor: SidecarIngestor;
   private dataVersion = 0;
   private ready = false;
@@ -141,8 +168,31 @@ export class LiveUsageService {
     return Object.freeze({ health: this.health(), summary: this.summary() });
   }
 
+  /** Subscription limits, in the shape of claude's `/api/usage`. */
+  usage(now = this.clock()): Readonly<{ usage: UsageMeters }> {
+    return Object.freeze({ usage: buildUsageMeters(this.database.latestRateLimit(), now) });
+  }
+
+  /** The trailing `days` report days, in the shape of claude's `/api/trends`. */
+  digests(days: number): Readonly<{ digests: readonly DayDigest[] }> {
+    const { reportTimezone } = this.config;
+    const today = getTodayWindow(this.clock(), reportTimezone);
+    // A day of slack covers a clock change; the filter below trims to the count asked for.
+    const range = Object.freeze({
+      reportTimezone,
+      startInclusive: new Date(today.start.getTime() - (days + 1) * DAY_MS),
+      endExclusive: today.end,
+    });
+    const first = firstReportDay(today.start, days, reportTimezone);
+    const digests = buildDayDigests(this.database.sidecarsInRange(range, []), reportTimezone);
+    return Object.freeze({ digests: digests.filter((digest) => digest.date >= first) });
+  }
+
   async refresh(): Promise<boolean> {
     await this.readProxyStatus();
+    // Pace moves with the clock, so an exact time would make every pass look like a change.
+    const minute = Math.floor(this.clock().getTime() / MINUTE_MS) * MINUTE_MS;
+    this.usageEvents.publish(this.usage(new Date(minute)));
     return this.events.publish(this.snapshot());
   }
 
@@ -175,6 +225,18 @@ export class LiveUsageService {
       this.handleTrends(url.searchParams, response);
       return;
     }
+    if (url.pathname === '/api/usage') {
+      json(response, 200, this.usage());
+      return;
+    }
+    if (url.pathname === '/api/usage/stream') {
+      this.usageEvents.subscribe(response, this.usage());
+      return;
+    }
+    if (url.pathname === '/api/digests') {
+      this.handleDigests(url.searchParams, response);
+      return;
+    }
     if (url.pathname === '/api/events') {
       this.events.subscribe(response, this.snapshot());
       return;
@@ -196,6 +258,18 @@ export class LiveUsageService {
       });
     } catch (error) {
       if (error instanceof BadRequestError || error instanceof RangeError) {
+        json(response, 400, { error: 'invalid_query' });
+        return;
+      }
+      throw error;
+    }
+  }
+
+  private handleDigests(searchParams: URLSearchParams, response: import('node:http').ServerResponse): void {
+    try {
+      json(response, 200, this.digests(digestDays(searchParams)));
+    } catch (error) {
+      if (error instanceof BadRequestError) {
         json(response, 400, { error: 'invalid_query' });
         return;
       }
@@ -241,6 +315,7 @@ export class LiveUsageService {
     this.ready = true;
     this.startedAt = this.clock().toISOString();
     this.events.startKeepalives(this.config.keepaliveIntervalMs);
+    this.usageEvents.startKeepalives(this.config.keepaliveIntervalMs);
     await this.ingestor.start(this.config.reconcileIntervalMs);
     this.events.publish(this.snapshot());
     const address = this.server.address() as AddressInfo;
@@ -252,6 +327,7 @@ export class LiveUsageService {
     this.events.publish(this.snapshot());
     await this.ingestor.close();
     this.events.close();
+    this.usageEvents.close();
     if (this.server.listening) {
       await new Promise<void>((resolve, reject) => this.server.close((error) => (error ? reject(error) : resolve())));
     }

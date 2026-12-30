@@ -6,6 +6,7 @@ import type {
   PricedCost,
   ResolvedCalendarRange,
   SanitizedAuditSidecarV1,
+  SidecarRateLimitObservation,
   TodaySummary,
 } from '@agent-proxy/codex-core';
 import {
@@ -67,13 +68,13 @@ interface RecordRow {
   readonly output_tokens: number;
   readonly reasoning_output_tokens: number;
   readonly total_tokens: number;
-  readonly cost_amount_usd: string | null;
-  readonly cost_catalogue_version: string | null;
-  readonly cost_unavailable_reason: string | null;
   readonly sidecar_json: string;
 }
 
 function historyRecordFromRow(row: RecordRow): HistoryRecord {
+  // Priced now, not from the cost columns: those keep `unknown-model` for a model priced since.
+  // SAFETY: only `ingest` writes this column, from a parsed sidecar.
+  const { cost, costUnavailableReason } = effectiveSidecar(JSON.parse(row.sidecar_json) as SanitizedAuditSidecarV1);
   return Object.freeze({
     recordId: row.record_id,
     timestamp: row.timestamp,
@@ -86,16 +87,8 @@ function historyRecordFromRow(row: RecordRow): HistoryRecord {
     outputTokens: row.output_tokens,
     reasoningOutputTokens: row.reasoning_output_tokens,
     totalTokens: row.total_tokens,
-    cost:
-      row.cost_amount_usd === null
-        ? null
-        : Object.freeze({
-            currency: 'USD' as const,
-            amountUsd: row.cost_amount_usd,
-            catalogueVersion: row.cost_catalogue_version ?? 'unknown',
-          }),
-    costUnavailableReason:
-      row.cost_unavailable_reason === null ? null : (JSON.parse(row.cost_unavailable_reason) as CostUnavailableReason),
+    cost,
+    costUnavailableReason,
   });
 }
 
@@ -230,7 +223,7 @@ export class UsageDatabase {
         .prepare(
           `SELECT record_id, event_timestamp AS timestamp, model, endpoint, response_status, request_id,
                   input_tokens, cached_input_tokens, output_tokens, reasoning_output_tokens, total_tokens,
-                  cost_amount_usd, cost_catalogue_version, cost_unavailable_reason, sidecar_json
+                  sidecar_json
            FROM usage_records
            ORDER BY event_timestamp DESC, record_id ASC`,
         )
@@ -254,6 +247,23 @@ export class UsageDatabase {
       .map(effectiveSidecar)
       .filter((sidecar) => inRange(sidecar.timestamp, bounds));
     return selectByModels(rows, models);
+  }
+
+  /**
+   * The newest limit reading, or null when no record carried one. Ordered by when the headers
+   * arrived: a long stream finishes after newer, shorter requests.
+   */
+  latestRateLimit(): Readonly<{ timestamp: string; rateLimit: SidecarRateLimitObservation }> | null {
+    const row = this.database
+      .prepare(
+        `SELECT sidecar_json FROM usage_records
+         WHERE json_extract(sidecar_json, '$.rateLimit') IS NOT NULL
+         ORDER BY coalesce(json_extract(sidecar_json, '$.rateLimit.observedAt'), event_timestamp) DESC LIMIT 1`,
+      )
+      .get();
+    if (row === undefined) return null;
+    const { timestamp, rateLimit } = parseSanitizedAuditSidecar(JSON.parse(String(row.sidecar_json)));
+    return rateLimit === null ? null : Object.freeze({ timestamp: rateLimit.observedAt ?? timestamp, rateLimit });
   }
 
   summary(now: Date, reportTimezone: string): TodaySummary {
@@ -288,7 +298,16 @@ export class UsageDatabase {
 }
 
 function open(path: string): InstanceType<typeof DatabaseSync> {
-  return new DatabaseSync(path);
+  const database = new DatabaseSync(path);
+  // A second server on the same file, such as a zellij pane on another port, waits its turn.
+  database.exec('PRAGMA busy_timeout = 2000');
+  return database;
+}
+
+/** Another connection held the file past the busy timeout. Extended codes keep 5 in the low byte. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is unknown by definition.
+export function isDatabaseBusy(error: unknown): boolean {
+  return error instanceof Error && 'errcode' in error && (Number(error.errcode) & 0xff) === 5;
 }
 
 function userVersion(database: InstanceType<typeof DatabaseSync>): number {

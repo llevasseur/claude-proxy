@@ -1,7 +1,7 @@
 # Claude Usage for iPhone
 
 A small iPhone app and its widgets. They show what [Claude Notch](../notch/README.md) and the
-[Scriptable widget](../widget/README.md) show: the 5-hour, weekly and Fable usage gauges, plus
+[Scriptable widget](../widget/README.md) show for Claude: the 5-hour, weekly and Fable usage gauges, plus
 today's and the last seven days' cost. The app is where you set the server's address and see the
 current reading. The widgets come with it.
 
@@ -35,8 +35,8 @@ Then add the widgets, the same way as on a phone:
 Nobody has done this with this app yet, so a step may differ a little from what you see.
 
 First the phone needs a way to reach the Mac. Follow
-["How the phone reaches the server"](../widget/README.md#how-the-phone-reaches-the-server) in the
-Scriptable widget's README, and install Tailscale on the phone. If the Scriptable widget already
+["How the phone reaches the servers"](../widget/README.md#how-the-phone-reaches-the-servers) in the
+Scriptable widget's README (only the Claude half is needed), and install Tailscale on the phone. If the Scriptable widget already
 works on your phone, this part is done.
 
 Apple only runs apps that are signed, meaning marked as coming from a known developer. A free
@@ -104,8 +104,9 @@ The rules are the Scriptable widget's:
 - Circular shows only usage, so it is marked only when the usage request failed. The other sizes
   are marked when either request failed, with the older time if both did.
 
-Two things differ from the Scriptable widget:
+Three things differ from the Scriptable widget:
 
+- **Claude only.** There is no GPT reading, and so no provider name or C mark.
 - **Inline never cuts the time.** iOS puts the date in front of this widget, which leaves little
   room. The widget drops the cost first, then shortens `as of` to `at` (`on` before a date), then
   drops the window's name.

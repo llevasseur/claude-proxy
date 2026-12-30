@@ -91,6 +91,13 @@ final class ManagedProcess: @unchecked Sendable {
         onExit(status)
     }
 
+    /// SIGTERM the group without waiting. Sent to several processes before `terminateBlocking`
+    /// waits on each, so their grace periods overlap instead of adding up.
+    func requestTermination() {
+        lock.withLock { exited = true }
+        killpg(pid, SIGTERM)
+    }
+
     /// SIGTERM the whole group, wait up to `grace` seconds, then SIGKILL what is left.
     /// Returns once the group is empty or the kill has had its second to land.
     func terminateBlocking(grace: TimeInterval = 4) {

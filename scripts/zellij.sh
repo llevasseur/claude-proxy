@@ -38,7 +38,7 @@ fi
 notch_app="${HOME}/Applications/Claude Notch.app"
 notch_bin="${notch_app}/Contents/MacOS/ClaudeNotch"
 if [ -x "${notch_bin}" ]; then
-  "${notch_bin}" --release-services >&2 ||
+  "${notch_bin}" --release-services claude >&2 ||
     echo "Claude Notch did not release its services — panes may fail with EADDRINUSE; quit it from its gear menu." >&2
   if ! pgrep -x ClaudeNotch >/dev/null; then
     echo "Claude Notch was not running — starting it." >&2

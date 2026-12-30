@@ -1,3 +1,4 @@
+import NotchCore
 import SwiftUI
 
 /// Services pills plus the dashboard link. Values in; the live wrapper below observes
@@ -7,31 +8,46 @@ struct ServicesFooter: View {
     let server: ServiceState
     let proxyPort: Int
     let serverPort: Int
-    let openDashboard: () -> Void
+    /// Nil for a provider this app opens no dashboard for.
+    let openDashboard: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 8) {
             ServicePill(name: "proxy", port: proxyPort, state: proxy)
             ServicePill(name: "server", port: serverPort, state: server)
             Spacer()
-            Button(action: openDashboard) {
-                Text("Open dashboard ↗")
-                    .font(.system(size: 11, weight: .semibold))
+            if let openDashboard {
+                Button(action: openDashboard) {
+                    Text("Open dashboard ↗")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(PanelButtonStyle())
             }
-            .buttonStyle(PanelButtonStyle())
         }
+        .frame(minHeight: 22)
     }
 }
 
 struct LiveServicesFooter: View {
     @ObservedObject var supervisor: ServiceSupervisor
+    let provider: UsageProvider
 
     var body: some View {
-        ServicesFooter(
-            proxy: supervisor.proxy, server: supervisor.server,
-            proxyPort: supervisor.proxyPort, serverPort: supervisor.serverPort,
-            openDashboard: { supervisor.openDashboard() }
-        )
+        switch provider {
+        case .claude:
+            ServicesFooter(
+                proxy: supervisor.proxy, server: supervisor.server,
+                proxyPort: supervisor.proxyPort, serverPort: supervisor.serverPort,
+                openDashboard: { supervisor.openDashboard() }
+            )
+        case .gpt:
+            // codex's dashboard shares claude's port 5173, so there is none to open from here.
+            ServicesFooter(
+                proxy: supervisor.codexProxy, server: supervisor.codexServer,
+                proxyPort: supervisor.codexProxyPort, serverPort: supervisor.codexServerPort,
+                openDashboard: nil
+            )
+        }
     }
 }
 

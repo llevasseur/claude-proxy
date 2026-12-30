@@ -109,4 +109,105 @@ describe('Bike API', () => {
     expect(health).toMatchObject({ proxy: { status: 'unavailable' }, ingest: { rejectedSidecars: 1 } });
     expect(await missing.json()).toEqual({ error: 'not_found' });
   });
+
+  test('serves the newest limits in the usage shape the notch reads, over REST and SSE', async () => {
+    const now = new Date('2026-08-19T18:00:00.000Z');
+    const resetAtEpochSeconds = now.getTime() / 1000 + 9_000;
+    const observation = (percentUsed: number) => ({
+      planType: 'plus',
+      primary: { percentUsed, limitWindowSeconds: 18_000, resetAtEpochSeconds },
+      secondary: null,
+    });
+    const { service, origin, directory } = await start(now, async (path) => {
+      const older = sidecar('older', '2026-08-19T16:00:00.000Z', { rateLimit: observation(10) });
+      const newer = sidecar('newer', '2026-08-19T17:00:00.000Z', { rateLimit: observation(25) });
+      await writeSidecar(path, 'a.audit.json', newer);
+      await writeSidecar(path, 'b.audit.json', older);
+      await writeSidecar(path, 'c.audit.json', sidecar('headerless', '2026-08-19T17:30:00.000Z'));
+      // A long stream: its limits predate the newer request's, though it finished later.
+      const stale = { ...observation(5), observedAt: '2026-08-19T16:30:00.000Z' };
+      await writeSidecar(path, 'e.audit.json', sidecar('slow', '2026-08-19T17:40:00.000Z', { rateLimit: stale }));
+    });
+    const body = await fetch(`${origin}/api/usage`).then((response) => response.json());
+    expect(body).toMatchObject({
+      usage: { observedAt: '2026-08-19T17:00:00.000Z', windows: [{ kind: '5h', utilization: 0.25 }] },
+    });
+
+    const stream = await fetch(`${origin}/api/usage/stream`);
+    const reader = stream.body?.getReader();
+    const decoder = new TextDecoder();
+    let received = '';
+    const readUntil = async (marker: string): Promise<void> => {
+      while (!received.includes(marker)) received += decoder.decode((await reader?.read())?.value);
+    };
+    await readUntil('"utilization":0.25');
+    expect(received).toContain('event: snapshot');
+    const latest = sidecar('latest', '2026-08-19T17:45:00.000Z', { rateLimit: observation(40) });
+    await writeSidecar(directory, 'd.audit.json', latest);
+    await service.reconcile();
+    await readUntil('"utilization":0.4');
+    expect(received).toContain('event: update');
+    await reader?.cancel();
+  });
+
+  test('an idle server does not push an update on every pass', async () => {
+    const temporary = await temporaryDirectory();
+    const observation = {
+      planType: 'plus',
+      primary: { percentUsed: 25, limitWindowSeconds: 18_000, resetAtEpochSeconds: 1_787_170_000 },
+      secondary: null,
+    };
+    await writeSidecar(
+      temporary.path,
+      'a.audit.json',
+      sidecar('a', '2026-08-19T17:00:00.000Z', { rateLimit: observation }),
+    );
+    let ms = Date.parse('2026-08-19T18:00:05.000Z');
+    const service = new LiveUsageService(config(temporary.path), () => new Date(ms));
+    const { host, port } = await service.start();
+    const reader = (await fetch(`http://${host}:${port}/api/usage/stream`)).body?.getReader();
+    for (let pass = 0; pass < 4; pass += 1) {
+      ms += 5000;
+      await service.reconcile();
+    }
+    ms += 60_000;
+    await service.reconcile();
+    await service.close();
+    let received = '';
+    const decoder = new TextDecoder();
+    for (;;) {
+      const chunk = await reader?.read();
+      if (chunk === undefined || chunk.done) break;
+      received += decoder.decode(chunk.value);
+    }
+    await temporary.cleanup();
+    expect(received.match(/event: update/g)).toHaveLength(1);
+  });
+
+  test('says why there are no limits before any request carried them', async () => {
+    const { origin } = await start(new Date('2026-08-19T18:00:00.000Z'));
+    const body = await fetch(`${origin}/api/usage`).then((response) => response.json());
+    expect(body).toMatchObject({ usage: { windows: [], observedAt: null } });
+    expect(JSON.stringify(body)).toContain('No GPT limits seen yet');
+  });
+
+  test('serves trailing day digests and rejects a bad day count', async () => {
+    const now = new Date('2026-08-19T18:00:00.000Z');
+    const { origin } = await start(now, async (path) => {
+      await writeSidecar(path, 'a.audit.json', sidecar('today'));
+      // 03:00Z on the 18th is still the 17th in the report timezone.
+      await writeSidecar(path, 'b.audit.json', sidecar('edge', '2026-08-18T03:00:00.000Z'));
+    });
+    const dates = async (query: string): Promise<string[]> => {
+      const body = await fetch(`${origin}/api/digests${query}`).then((response) => response.json());
+      // SAFETY: the route under test answers this shape, and a wrong one fails the assertions below.
+      return (body as { digests: { date: string }[] }).digests.map((digest) => digest.date);
+    };
+    expect(await dates('')).toEqual(['2026-08-19']);
+    expect(await dates('?days=2')).toEqual(['2026-08-19']);
+    expect(await dates('?days=3')).toEqual(['2026-08-17', '2026-08-19']);
+    for (const bad of ['0', '366', 'x']) {
+      expect((await fetch(`${origin}/api/digests?days=${bad}`)).status).toBe(400);
+    }
+  });
 });

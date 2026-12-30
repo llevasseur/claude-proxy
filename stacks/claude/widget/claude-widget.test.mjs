@@ -22,6 +22,24 @@ test('base URL: the widget parameter wins, trailing slashes dropped', () => {
   assert.equal(w.resolveBaseUrl(null, 'https://fallback:8443'), 'https://fallback:8443');
 });
 
+test('the Parameter names a provider, a base URL, or both', () => {
+  const parsed = (parameter) => {
+    const { provider, base } = w.parseParameter(parameter);
+    return [provider.title, base];
+  };
+  const [claudeUrl, gptUrl] = [8443, 8444].map((port) => `https://your-mac.your-tailnet.ts.net:${port}`);
+  assert.deepEqual(parsed(null), ['Claude', claudeUrl]);
+  assert.deepEqual(parsed('claude'), ['Claude', claudeUrl]);
+  assert.deepEqual(parsed('gpt'), ['GPT', gptUrl]);
+  // iOS capitalizes the first letter and can leave a trailing space.
+  assert.deepEqual(parsed('Gpt '), ['GPT', gptUrl]);
+  assert.deepEqual(parsed('gpt  https://mac:9000/'), ['GPT', 'https://mac:9000']);
+  assert.deepEqual(parsed('claude https://mac:9000'), ['Claude', 'https://mac:9000']);
+  // A URL alone is Claude's, even when the host starts with a provider's name.
+  assert.deepEqual(parsed('https://mac:8443/'), ['Claude', 'https://mac:8443']);
+  assert.deepEqual(parsed('gpt.example:8443'), ['Claude', 'gpt.example:8443']);
+});
+
 test('day keys are Eastern, not UTC', () => {
   // 03:00 UTC on Dec 13 is still Dec 12 in New York.
   assert.equal(w.dayKey(new Date('2026-12-13T03:00:00Z')), '2026-12-12');
@@ -36,6 +54,14 @@ test('cost sums today and the trailing seven days like CostAggregator', () => {
   assert.ok(Math.abs(sums.today.cost - 76.88221975) < 1e-9);
   assert.equal(sums.week.requests, 1232);
   assert.ok(Math.abs(sums.week.cost - (76.88221975 + 9.454208499999995)) < 1e-9);
+});
+
+test('cost counts the requests left out of it', () => {
+  const day = (date, unpricedRequests) => ({ date, requestCount: 5, cost: { total: 1 }, unpricedRequests });
+  const sums = w.summarizeCost([day('2026-12-11', 2), day('2026-12-12', 0)], new Date('2026-12-12T18:00:00Z'));
+  assert.equal(w.formatCost(sums.today), '$1.00');
+  assert.equal(w.formatCost(sums.week), '$2.00+');
+  assert.equal(sums.week.unpriced, 2);
 });
 
 test('cost drops days outside the window', () => {

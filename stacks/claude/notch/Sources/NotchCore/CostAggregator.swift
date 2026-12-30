@@ -40,6 +40,7 @@ public enum CostAggregator {
 
         var cost = CostBreakdown.zero
         var requests = 0
+        var unpriced = 0
         var realInput = 0.0
         var output = 0.0
         var cacheRead = 0.0
@@ -53,6 +54,7 @@ public enum CostAggregator {
             cost.cacheRead += d.cost.cacheRead
             cost.total += d.cost.total
             requests += d.requestCount
+            unpriced += d.unpricedRequests ?? 0
             realInput += d.tokens.realInput
             output += d.tokens.output
             cacheRead += d.tokens.cacheRead
@@ -68,6 +70,7 @@ public enum CostAggregator {
 
         return CostSummary(
             range: range, cost: cost, requests: requests, realInputTokens: realInput, outputTokens: output,
-            cacheHitRatio: realInput > 0 ? cacheRead / realInput : 0, days: days, models: sortedModels)
+            cacheHitRatio: realInput > 0 ? cacheRead / realInput : 0, days: days, models: sortedModels,
+            unpricedRequests: unpriced)
     }
 }

@@ -13,7 +13,14 @@ import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import { writeSanitizedSidecarAtomically } from './audit.ts';
 import { loadProxyConfig, type ProxyConfig } from './config.ts';
-import { jsonResponseIdentity, makeSidecar, responsesRequestModel, SseResponseObserver } from './observe.ts';
+import {
+  jsonResponseIdentity,
+  makeSidecar,
+  rateLimitObservationFromHeaders,
+  refusedIdentity,
+  responsesRequestModel,
+  SseResponseObserver,
+} from './observe.ts';
 import { ProxyStatusWriter } from './status.ts';
 
 // The field bag is open by design: a logger records whatever the call site has to say
@@ -102,6 +109,7 @@ function proxyRequest(
     },
     (upstreamResponse) => {
       void status.write('ready').catch((error) => safeError(logger, 'status-write-failed', error));
+      const headersAt = new Date().toISOString();
       const responseChunks: Buffer[] = [];
       const upstreamContentType = contentType(upstreamResponse).toLowerCase();
       const isJson = observesResponses && upstreamContentType.includes('application/json');
@@ -117,16 +125,23 @@ function proxyRequest(
       });
       publishObservation = (): void => {
         if (published || !requestModel) return;
-        const identity = sseObserver?.finish() ?? (isJson ? jsonResponseIdentity(Buffer.concat(responseChunks)) : null);
+        const responseStatus = upstreamResponse.statusCode ?? 502;
+        const limits = rateLimitObservationFromHeaders(upstreamResponse.headers);
+        const rateLimit = limits === null ? null : { ...limits, observedAt: headersAt };
+        const identity =
+          sseObserver?.finish() ??
+          (isJson ? jsonResponseIdentity(Buffer.concat(responseChunks)) : null) ??
+          refusedIdentity(requestModel, responseStatus, rateLimit);
         if (!identity) return;
         published = true;
         const sidecar = makeSidecar({
           endpoint,
-          responseStatus: upstreamResponse.statusCode ?? 502,
+          responseStatus,
           requestId: header(upstreamResponse, 'x-request-id'),
           identity,
           recordId: randomUUID(),
           timestamp: new Date().toISOString(),
+          rateLimit,
         });
         void writeSanitizedSidecarAtomically(config.auditDirectory, sidecar)
           .then((file) => logger.info('audit-written', { file }))

@@ -15,6 +15,8 @@ export interface ModelPricing {
   readonly effectiveDate: string;
   readonly source: string;
   readonly usdPerMillionTokens: Readonly<Partial<Record<PriceCategory, string>>>;
+  /** Rates for the whole request once its input passes the long-context threshold. */
+  readonly longContextUsdPerMillionTokens?: Readonly<Partial<Record<PriceCategory, string>>> | null;
 }
 
 export interface PricedCost {
@@ -32,6 +34,21 @@ export type CostResult =
   | { readonly cost: PricedCost; readonly unavailableReason: null }
   | { readonly cost: null; readonly unavailableReason: CostUnavailableReason };
 
+/** One subscription window as numbers derived from response headers, never the raw headers. */
+export interface SidecarRateLimitWindow {
+  readonly percentUsed: number;
+  readonly limitWindowSeconds: number;
+  readonly resetAtEpochSeconds: number | null;
+}
+
+export interface SidecarRateLimitObservation {
+  readonly planType: string | null;
+  /** When the headers arrived. The record's own timestamp is when the response ended. */
+  readonly observedAt?: string;
+  readonly primary: SidecarRateLimitWindow;
+  readonly secondary: SidecarRateLimitWindow | null;
+}
+
 export interface SanitizedAuditSidecarV1 {
   readonly schemaVersion: 1;
   readonly recordId: string;
@@ -43,6 +60,7 @@ export interface SanitizedAuditSidecarV1 {
   readonly usage: UsageTotals;
   readonly cost: PricedCost | null;
   readonly costUnavailableReason: CostUnavailableReason | null;
+  readonly rateLimit: SidecarRateLimitObservation | null;
 }
 
 export interface TodaySummary {

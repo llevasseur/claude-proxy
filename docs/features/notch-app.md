@@ -1,9 +1,9 @@
 ---
 type: feature
 title: Claude Notch
-description: A macOS notch utility that starts at login, keeps claude's proxy and server running, and shows usage gauges and cost on hover.
+description: A macOS notch utility that starts at login, keeps claude's and codex's proxy and server running, and shows usage gauges and cost for Claude and GPT on hover.
 tags: [notch, macos, usage, deployment]
-timestamp: 2026-12-12
+timestamp: 2026-12-30
 scope: claude
 ---
 
@@ -12,23 +12,43 @@ scope: claude
 ## Summary
 
 Claude Notch is a native app under [`stacks/claude/notch`](../../stacks/claude/notch/README.md).
-It sits at the notch, shows usage gauges and cost on hover, and starts at login. It reads
-the dashboard server's `/api/usage`, `/api/usage/stream` and `/api/trends`; it changes
-nothing on the server.
+It sits at the notch, shows usage gauges and cost on hover, and starts at login.
 
-Decision record: [0080](../adrs/0080-notch-app-supervises-claude-proxy-and-server.md).
+Decision records: [0080](../adrs/0080-notch-app-supervises-claude-proxy-and-server.md),
+[0081](../adrs/0081-notch-shows-gpt-from-passively-captured-limits.md).
+
+## Two providers
+
+A tab each for Claude and GPT, with its own gauges, cost and service state. Nothing is summed
+across them. The date range is shared, and the last tab used is remembered.
+
+| | Claude | GPT |
+|---|---|---|
+| Server | claude's, 8788 | codex's, 4319 |
+| Limits | polled every minute by claude's proxy | taken from the headers of each Codex request |
+| Daily cost | `/api/trends` | `/api/digests` |
+
+Each tab label carries that provider's tightest window. The collapsed notch shows the worse of
+the two, with a C or a G. A provider whose server is down is ignored there while the other has a
+current reading.
+
+A GPT window that has reset since the last request shows 100% left, marked "has reset".
+
+The [iPhone widget](../../stacks/claude/widget/README.md) shows the same numbers. Its Parameter
+field picks the provider, and each provider has its own saved reading for when the Mac does not
+answer. It shows percent used, not percent left, so a window that has reset reads 0%.
 
 ## Service supervision
 
-The gauges are worth nothing after a reboot unless the proxy and server are up, so the app
-brings them up.
+The gauges are worth nothing after a reboot unless the proxies and servers are up, so the app
+brings them up: claude's pair and codex's.
 
-- **Probe.** Every 10 seconds, the server answers `GET /api/health`, and the proxy answers a
+- **Probe.** Every 10 seconds, each server answers `GET /api/health`, and each proxy answers a
   TCP connect (it has no health route, and a request to it is forwarded upstream).
 - **Adopt.** A port that answers is shown as running and left alone, including when a zellij
   pane started it. The app never stops what it adopted.
 - **Start.** A port that does not answer is started with `pnpm`, from the main checkout, with
-  output appended to `~/Library/Logs/ClaudeNotch/{proxy,server}.log` (copied aside and
+  output appended to `~/Library/Logs/ClaudeNotch/{proxy,server,codex-proxy,codex-server}.log` (copied aside and
   truncated past about 5 MB).
 - **Restart.** An exited child is restarted with a growing delay. After 5 failures inside 30
   seconds each, the service shows `failed` with the last log line.
@@ -50,14 +70,15 @@ first run, and the gear menu toggles it.
     pnpm notch:dev         # swift run with --preview
 
 Config lives at `~/Library/Application Support/ClaudeNotch/config.json`:
-`repoRoot`, `path` (the PATH given to children), and optional `proxyPort`, `serverPort` and
-`adminPort`. A login item has only launchd's bare PATH, which is why `path` is written at
+`repoRoot`, `path` (the PATH given to children), and optional `proxyPort`, `serverPort`,
+`adminPort`, `codexProxyPort` and `codexServerPort`. A login item has only launchd's bare PATH, which is why `path` is written at
 install time.
 
 ## Limits
 
-- It does not supervise net-server.
-- `pnpm zellij` asks the app to release the proxy and server it started before opening its
+- It does not supervise net-server or ox-alpha.
+- The GPT tab has no dashboard button. codex's dashboard shares port 5173 with claude's.
+- `pnpm zellij` asks the app to release that stack's proxy and server before opening its
   panes, and the app adopts the panes' processes afterwards. When the app is installed but
   not running, `pnpm zellij` starts it with `--yield-services`, so it waits for the panes
   instead of taking their ports. Its own launches, quits and their reasons, and termination
