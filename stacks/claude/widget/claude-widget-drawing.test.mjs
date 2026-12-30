@@ -26,10 +26,12 @@ const draw = (family, options) => drawWidget(source, { family, now, ...options }
 /** What the circular widget draws behind its percentage. */
 function circularMarks(widget) {
   const { ops } = widget.children[0].backgroundImage;
+  const [mark, ...times] = ops.filter((o) => o.op === 'text').map((o) => o.text);
   return {
+    mark,
     rings: ops.filter((o) => o.op === 'stroke').length,
     pauseBars: ops.filter((o) => o.op === 'fill').length,
-    times: ops.filter((o) => o.op === 'text').map((o) => o.text),
+    times,
   };
 }
 
@@ -41,24 +43,24 @@ const mediumBody = [
 
 const EXPECTED = {
   small: {
-    online: [...smallBody, 'updated 6:00 PM'],
-    offline: [...smallBody, 'as of 3:42 PM'],
-    empty: ['No reading yet', 'updated 6:00 PM'],
+    online: [...smallBody, 'Claude', 'updated 6:00 PM'],
+    offline: [...smallBody, 'Claude', 'as of 3:42 PM'],
+    empty: ['No reading yet', 'Claude', 'updated 6:00 PM'],
   },
   medium: {
-    online: [...mediumBody, 'updated 6:00 PM'],
-    offline: [...mediumBody, 'as of 3:42 PM'],
-    empty: ['No reading yet', 'No cost yet', 'updated 6:00 PM'],
+    online: [...mediumBody, 'Claude', 'updated 6:00 PM'],
+    offline: [...mediumBody, 'Claude', 'as of 3:42 PM'],
+    empty: ['No reading yet', 'No cost yet', 'Claude', 'updated 6:00 PM'],
   },
   accessoryCircular: { online: ['5%'], offline: ['5%'], empty: ['–'] },
   accessoryRectangular: {
-    online: ['5h 33%', 'Week 5%', 'Today $76.88'],
-    offline: ['5h 33% · Week 5%', 'Today $76.88', 'as of 3:42 PM'],
-    empty: ['Today –'],
+    online: ['C 5h 33%', 'Week 5%', 'Today $76.88'],
+    offline: ['C 5h 33% · Week 5%', 'Today $76.88', 'as of 3:42 PM'],
+    empty: ['C Today –'],
   },
   accessoryInline: {
-    online: ['Week 5% · $76.88'],
-    offline: ['Week 5% as of 3:42 PM · $76.88'],
+    online: ['C Week 5% · $76.88'],
+    offline: ['C Week 5% as of 3:42 PM · $76.88'],
     empty: ['Claude · –'],
   },
 };
@@ -78,18 +80,18 @@ for (const [family, expected] of Object.entries(EXPECTED)) {
 
 test('circular marks a saved reading with pause bars and its time, and nothing else', async () => {
   const fresh = await draw('accessoryCircular', { responses: online, cache });
-  assert.deepEqual(circularMarks(fresh), { rings: 2, pauseBars: 0, times: [] });
+  assert.deepEqual(circularMarks(fresh), { mark: 'C', rings: 2, pauseBars: 0, times: [] });
   const saved = await draw('accessoryCircular', { cache });
-  assert.deepEqual(circularMarks(saved), { rings: 2, pauseBars: 2, times: ['3:42 PM'] });
+  assert.deepEqual(circularMarks(saved), { mark: 'C', rings: 2, pauseBars: 2, times: ['3:42 PM'] });
   const empty = await draw('accessoryCircular', {});
-  assert.deepEqual(circularMarks(empty), { rings: 1, pauseBars: 0, times: [] });
+  assert.deepEqual(circularMarks(empty), { mark: 'C', rings: 1, pauseBars: 0, times: [] });
 });
 
 test('a reading from another day shows its date on the Lock Screen', async () => {
   const old = { cache: savedAt(new Date(2026, 11, 11, 15, 42)) };
   assert.deepEqual(circularMarks(await draw('accessoryCircular', old)).times, ['Dec 11']);
   assert.equal(texts(await draw('accessoryRectangular', old)).at(-1), 'as of Dec 11 3:42 PM');
-  assert.match(texts(await draw('accessoryInline', old))[0], /^Week 5% as of Dec 11 · /);
+  assert.match(texts(await draw('accessoryInline', old))[0], /^C Week 5% as of Dec 11 · /);
 });
 
 test('when only one request fails, each size marks the numbers it shows', async () => {

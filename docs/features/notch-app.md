@@ -34,6 +34,10 @@ current reading.
 
 A GPT window that has reset since the last request shows 100% left, marked "has reset".
 
+The [iPhone widget](../../stacks/claude/widget/README.md) shows the same numbers. Its Parameter
+field picks the provider, and each provider has its own saved reading for when the Mac does not
+answer. It shows percent used, not percent left, so a window that has reset reads 0%.
+
 ## Service supervision
 
 The gauges are worth nothing after a reboot unless the proxies and servers are up, so the app
