@@ -129,17 +129,28 @@ struct ReadingText {
 
     // MARK: Control Center
 
+    /// Always the 5-hour window.
     struct Control: Equatable, Sendable {
         var title: String
         /// When the number was read, date included. Always set beside a percentage: iOS can leave
         /// a control on screen for days without asking for a new one, so it must age honestly.
         var readAt: String?
+        /// Percent left, to the nearest ten. Nil draws no needle, so a saved reading never looks
+        /// current.
+        var needle: Int?
+
+        /// A symbol in `Dial.xcassets`, which `scripts/make-dial-symbols.mjs` draws.
+        var icon: String { needle.map { "dial-\($0)" } ?? "dial-no-needle" }
+    }
+
+    static func needleStep(_ window: UsageWindowMeter) -> Int {
+        Int((MeterText.left(window) * 10).rounded()) * 10
     }
 
     var control: Control {
-        guard let usage = readings.usage else { return Control(title: "No reading yet", readAt: nil) }
-        guard let window = UsageMath.headline(readings.windows) else {
-            return Control(title: "No usage windows", readAt: nil)
+        guard let usage = readings.usage else { return Control(title: "No reading yet") }
+        guard let window = readings.windows.first(where: { $0.kind == "5h" }) else {
+            return Control(title: "No 5h reading")
         }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -148,6 +159,7 @@ struct ReadingText {
         formatter.dateFormat = "MMM d HH:mm"
         return Control(
             title: "\(Self.shortLabel(window)) \(Self.percentLeft(window)) left",
-            readAt: formatter.string(from: usage.at))
+            readAt: formatter.string(from: usage.at),
+            needle: readings.usageFailed ? nil : Self.needleStep(window))
     }
 }

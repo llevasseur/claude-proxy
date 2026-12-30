@@ -1,6 +1,7 @@
 import Foundation
 import NotchCore
 import Testing
+import UIKit
 
 // Times are printed in the phone's own zone, so every test pins New York.
 private let newYork = TimeZone(identifier: "America/New_York")!
@@ -109,17 +110,59 @@ private func offline(_ saved: Readings) -> ReadingText {
     @Test func aReadingAlwaysCarriesItsDateAndTime() throws {
         // Even a fresh one: iOS may leave it on screen long after it was read.
         let reading = try saved(usage: at(12, 15, 42), trends: at(12, 15, 42))
-        let expected = ReadingText.Control(title: "Week 95% left", readAt: "Dec 12 15:42")
-        #expect(text(reading).control == expected)
-        #expect(offline(reading).control == expected)
-        #expect(offline(try saved(usage: at(11, 0, 5), trends: at())).control.readAt == "Dec 11 00:05")
+        #expect(text(reading).control == .init(title: "5h 67% left", readAt: "Dec 12 15:42", needle: 70))
+        #expect(offline(reading).control == .init(title: "5h 67% left", readAt: "Dec 12 15:42", needle: nil))
+        let yesterday = offline(try saved(usage: at(11, 0, 5), trends: at())).control
+        #expect(yesterday == .init(title: "5h 67% left", readAt: "Dec 11 00:05", needle: nil))
+        #expect(yesterday.icon == "dial-no-needle")
+    }
+
+    @Test func aFailedCostRequestKeepsTheNeedle() throws {
+        let t = text(.resolve(usage: try SampleReadings.usage(), trends: nil, saved: .empty, now: at()))
+        #expect(t.control.needle == 70)
+    }
+
+    @Test func showsThe5HourWindowWhenAnotherIsCloserToItsLimit() throws {
+        var usage = try SampleReadings.usage()
+        usage.windows[0].utilization = 0.2
+        usage.windows[1].utilization = 0.97
+        usage.windows.reverse()
+        let t = text(.resolve(usage: usage, trends: nil, saved: .empty, now: at()))
+        #expect(UsageMath.headline(usage.windows)?.kind == "week")
+        #expect(t.control.title == "5h 80% left")
+        #expect(t.control.needle == 80)
+    }
+
+    @Test func noFiveHourWindowShowsNoNumber() throws {
+        var usage = try SampleReadings.usage()
+        usage.windows.removeAll { $0.kind == "5h" }
+        let t = text(.resolve(usage: usage, trends: nil, saved: .empty, now: at()))
+        #expect(t.control == .init(title: "No 5h reading", readAt: nil, needle: nil))
+    }
+
+    @Test(arguments: [
+        (0, 100), (0.04, 100), (0.06, 90), (0.33, 70), (0.5, 50), (0.9, 10), (0.94, 10), (0.96, 0), (1, 0), (1.3, 0),
+    ])
+    func theNeedlePointsAtTheNearestTenPercent(used: Double, step: Int) throws {
+        var window = try SampleReadings.usage().windows[0]
+        window.utilization = used
+        #expect(ReadingText.needleStep(window) == step)
+    }
+
+    /// A wrong name would leave the button blank without failing the build.
+    @Test func everyNeedleStepHasItsSymbol() {
+        final class InThisBundle {}
+        for needle in [nil] + stride(from: 0, through: 100, by: 10).map(Optional.some) {
+            let icon = ReadingText.Control(title: "", needle: needle).icon
+            #expect(UIImage(named: icon, in: Bundle(for: InThisBundle.self), with: nil)?.isSymbolImage == true, "\(icon)")
+        }
     }
 
     @Test func nothingSavedShowsNoNumberAndNoTime() throws {
-        #expect(offline(.empty).control == .init(title: "No reading yet", readAt: nil))
+        #expect(offline(.empty).control == .init(title: "No reading yet", readAt: nil, needle: nil))
         let noWindows = UsageSnapshot(windows: [], unavailable: "Not measured", observedAt: nil)
         let t = text(.resolve(usage: noWindows, trends: nil, saved: .empty, now: at()))
-        #expect(t.control == .init(title: "No usage windows", readAt: nil))
+        #expect(t.control == .init(title: "No 5h reading", readAt: nil, needle: nil))
     }
 }
 
