@@ -35,3 +35,6 @@ stacks/net/data/
 # Biome reads this file alone, so the entry also keeps `check` out of it.
 .build/
 .swiftpm/
+# Xcode's per-person state, and your own signing settings for stacks/claude/ios.
+xcuserdata/
+stacks/claude/ios/Config/Local.xcconfig

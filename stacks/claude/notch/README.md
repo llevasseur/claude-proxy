@@ -4,7 +4,9 @@ A macOS menu-bar-less utility that lives at the notch. Hover it to see the 5-hou
 usage gauges and today's cost, on one tab for Claude and one for GPT. Collapsed, it shows
 whichever window is closest to trouble, marked C or G. It starts at login and keeps claude's and
 codex's proxy and server running. It reads claude's `/api/usage`, `/api/usage/stream` and
-`/api/trends`, and codex's `/api/usage`, `/api/usage/stream` and `/api/digests`. The same numbers on iPhone widgets, one per provider: [`../widget`](../widget/README.md). Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
+`/api/trends`, and codex's `/api/usage`, `/api/usage/stream` and `/api/digests`. On an iPhone:
+[`../ios`](../ios/README.md), a native app that shares `NotchCore` and shows Claude only, and
+[`../widget`](../widget/README.md), a Scriptable script with one widget per provider. Background: [docs/features/notch-app.md](../../../docs/features/notch-app.md)
 and ADRs [0080](../../../docs/adrs/0080-notch-app-supervises-claude-proxy-and-server.md) and
 [0081](../../../docs/adrs/0081-notch-shows-gpt-from-passively-captured-limits.md).
 
@@ -75,6 +77,10 @@ passed, as `CODEX_PROXY_PORT` and `CODEX_SERVER_PORT`, so they win over the root
   last log line and stops retrying until you restart services from the menu.
 - "Dashboard" opens `http://localhost:5173/`, starting `pnpm admin` first if nothing answers.
 - "Manage services" off stops what the app started and stops it starting anything.
+- "Claude proxy" and "GPT proxy" in the gear menu switch one proxy off and on. The choice is
+  remembered, the server stays up, and the footer says "off". Clients still pointed at that proxy
+  get connection errors, because nothing falls back to the provider. A proxy the app only adopted
+  is labelled "running externally" and its switch is locked.
 
 net-server is not managed.
 
@@ -128,5 +134,5 @@ If the app is force-quit, its services can keep running. The next launch adopts 
 
 `swift test --package-path stacks/claude/notch` runs the core tests.
 `scripts/supervisor-selftest.sh` runs the supervisor against a fake repo, a fake `pnpm` and
-ports 18787 to 18790 under a scratch HOME: spawn, restart, adoption, give-up, and that
-quitting reaps the grandchild processes. It touches nothing real.
+ports 18787 to 18790 under a scratch HOME: spawn, restart, switching a proxy off and on,
+adoption, give-up, and that quitting reaps the grandchild processes. It touches nothing real.
