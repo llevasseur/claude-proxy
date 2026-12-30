@@ -1,6 +1,7 @@
 import {
   arrayAt,
   type JsonObject,
+  type JsonValue,
   jsonArray,
   jsonEntries,
   jsonNumber,
@@ -281,6 +282,27 @@ function isFableScope(entry: JsonObject): boolean {
   return /fable/i.test(textAt(objectAt(objectAt(entry, 'scope'), 'model'), 'display_name'));
 }
 
+/** The payload's window entries, whether it is the array itself or wraps it in `limits`. */
+function liveEntries(payload: JsonValue) {
+  return jsonArray(payload) ?? arrayAt(jsonObject(payload), 'limits');
+}
+
+/**
+ * Whether an `/api/oauth/usage` payload reports the weekly window and no 5-hour one.
+ *
+ * False on any trace of the 5-hour window (an entry without a usable `percent`, a
+ * `session` group, a non-null top-level `five_hour`) or without a readable weekly one.
+ */
+export function liveUsageLacksFiveHour<Candidate>(raw: Candidate): boolean {
+  if (parseLiveUsage(raw).week === undefined) return false;
+  const payload = jsonValueOf(raw);
+  if ((jsonObject(payload)?.five_hour ?? null) !== null) return false;
+  return !liveEntries(payload).some((e) => {
+    const entry = jsonObject(e);
+    return LIVE_KINDS.get(textAt(entry, 'kind')) === '5h' || textAt(entry, 'group') === 'session';
+  });
+}
+
 /**
  * Windows out of an `/api/oauth/usage` payload: an array of entries carrying a
  * `kind`, a `percent`, and a `resets_at`.
@@ -293,8 +315,7 @@ function isFableScope(entry: JsonObject): boolean {
  * `limits`; both readings are taken here.
  */
 export function parseLiveUsage<Candidate>(raw: Candidate, now: Date = new Date()) {
-  const payload = jsonValueOf(raw);
-  const entries = jsonArray(payload) ?? arrayAt(jsonObject(payload), 'limits');
+  const entries = liveEntries(jsonValueOf(raw));
   const out: LiveUsage = {};
   for (const e of entries) {
     const entry = jsonObject(e);
@@ -576,6 +597,12 @@ function rateLimitHeaders(s: UsageRecord): JsonObject | null {
   return jsonObject(jsonValueOf(s.rateLimit));
 }
 
+/** Whether a request's response headers put a figure on the 5-hour window. */
+function reportsFiveHour(s: UsageRecord, now: Date): boolean {
+  const fields = groupHeaders(rateLimitHeaders(s) ?? {}, now).get('5h');
+  return fields !== undefined && headerUtilization(fields) !== null;
+}
+
 const isFable = (model: string): boolean => model.toLowerCase().includes('fable');
 
 /**
@@ -650,6 +677,12 @@ export interface BuildUsageLimitsOptions {
    */
   anchors?: Partial<Record<UsageWindowKind, string>>;
   /**
+   * When the last poll was taken, if it had no 5-hour window (see
+   * {@link liveUsageLacksFiveHour}). Holds until a newer poll or a newer request's
+   * headers report the window again.
+   */
+  fiveHourAbsentAt?: string | null;
+  /**
    * Day labels (`YYYY-MM-DD`, reporting zone) whose logs are retained — live or
    * archived. Omitted, `coverage` falls back to the oldest-record span.
    */
@@ -688,6 +721,14 @@ export function buildUsageLimits(
   // Headers describe only the moment they were returned, so only the newest
   // request's are current.
   const headerGroups = newest ? groupHeaders(rateLimitHeaders(newest) ?? {}, now) : new Map();
+
+  // Any request since the poll can bring the window back, not just the newest: some
+  // responses carry no rate-limit headers, and those say nothing either way.
+  const absentMs = Date.parse(opts.fiveHourAbsentAt ?? '');
+  const fiveHourAbsent =
+    !Number.isNaN(absentMs) &&
+    !valid.some((s) => new Date(s.timestamp).getTime() > absentMs && reportsFiveHour(s, now));
+  if (fiveHourAbsent) headerGroups.delete('5h');
 
   const windows: UsageWindowMeter[] = [];
   let fromHeaders = 0;
@@ -739,6 +780,9 @@ export function buildUsageLimits(
       fromHeaders += 1;
       continue;
     }
+
+    // No limit to measure against, so a ceiling of either kind would invent one.
+    if (kind === '5h' && fiveHourAbsent) continue;
 
     // A configured ceiling states the allowance; a learned one guesses at its
     // floor, so the statement wins.
@@ -804,8 +848,9 @@ export function buildUsageLimits(
 
   let unavailable: string | null = null;
   if (windows.length === 0) {
+    const settings = fiveHourAbsent ? 'USAGE_LIMIT_WEEK' : 'USAGE_LIMIT_5H / USAGE_LIMIT_WEEK';
     unavailable = valid.length
-      ? 'No rate-limit headers captured, and not enough history to infer a ceiling yet — that takes at least one completed window of retained logs. Set USAGE_LIMIT_5H / USAGE_LIMIT_WEEK to measure against a known ceiling instead of waiting.'
+      ? `No rate-limit headers captured, and not enough history to infer a ceiling yet — that takes at least one completed window of retained logs. Set ${settings} to measure against a known ceiling instead of waiting.`
       : 'No requests captured in the last 7 days.';
   }
 

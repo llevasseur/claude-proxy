@@ -27,6 +27,7 @@ This project has not cut a release yet, so everything below sits under
 
 ### Fixed
 
+- **The 5-hour meter goes away when your Claude plan has no 5-hour limit.** Verified Claude Ultra accounts only have weekly limits, but the dashboard, Claude Notch and the iPhone widget would have kept showing a 5-hour meter estimated from past usage. All three now drop the meter once Anthropic stops reporting that window, and bring it back if Anthropic reports it again.
 - **Pinning Claude Notch now keeps it open when you click another window.** An outside click used to close and unpin it.
 - **Every Lock Screen size of the iPhone widget now shows when its numbers are old.** With the Mac out of reach, the circular widget drew a saved percentage exactly like a current one, and the other two only added ⏸. Rectangular and inline now say `as of <time>`, and circular shows pause bars and the time. Paste the new [`claude-widget.js`](stacks/claude/widget/claude-widget.js) into Scriptable to get it.
 - **`scripts/dev-boot.sh` finishes starting where `localhost` resolves to IPv6 first, and its dashboard reads its own server.** Vite could bind `::1` alone while the script waited on `127.0.0.1`. The dashboard also read port 8788 whatever port the server took, and the script ignored `ADMIN_PORT`.

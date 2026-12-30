@@ -43,6 +43,7 @@ Start the app as in [README.md](README.md). Use the desktop size for steps 1 to 
 
 ## Gotchas
 
+- An account with no 5-hour limit has no 5-hour meter. To see that, write `usage-live.json` into the seeded `logDir` with a current `fetchedAt` and the payload `{"five_hour":null,"limits":[{"kind":"weekly_all","group":"weekly","percent":31}]}`, then reload `/`. Only the weekly meter is left, and it reads `69% left`.
 - The meters come from the allowance figures on the newest capture. The seed writes them, so they prove the meter and not Anthropic's numbers.
 - **Not checked:** the internet spend card with data. It needs net's server, which measures this machine's real traffic.
 - **Not checked:** the page updating by itself as a request is captured. That needs the proxy, which only forwards to the real Anthropic API.

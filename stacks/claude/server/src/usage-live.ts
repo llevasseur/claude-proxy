@@ -1,6 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { type LiveUsage, parseLiveUsage, USAGE_WINDOW_MS, type UsageWindowKind } from '@agent-proxy/claude-core';
+import {
+  type LiveUsage,
+  liveUsageLacksFiveHour,
+  parseLiveUsage,
+  USAGE_WINDOW_MS,
+  type UsageWindowKind,
+} from '@agent-proxy/claude-core';
 import { jsonField, parseJson, stringField } from './json.js';
 
 /**
@@ -19,9 +25,11 @@ export interface LiveUsageSnapshot {
   /** Reset instants, rolled forward to the current window. Outlive the percentages. */
   anchors: Partial<Record<UsageWindowKind, string>>;
   fetchedAt: string | null;
+  /** `fetchedAt` when that poll had no 5-hour window, else null. Outlives the percentages too. */
+  fiveHourAbsentAt: string | null;
 }
 
-const EMPTY: LiveUsageSnapshot = { live: {}, anchors: {}, fetchedAt: null };
+const EMPTY: LiveUsageSnapshot = { live: {}, anchors: {}, fetchedAt: null, fiveHourAbsentAt: null };
 
 /**
  * Advance a past reset instant by whole windows, so an old reading still marks
@@ -49,7 +57,8 @@ export async function loadLiveUsage(logDir: string, now: Date = new Date()): Pro
   const nowMs = now.getTime();
   const fetchedAt = stringField(doc, 'fetchedAt') ?? null;
   const fetchedMs = fetchedAt ? new Date(fetchedAt).getTime() : Number.NaN;
-  const parsed = parseLiveUsage(jsonField(doc, 'payload'), now);
+  const payload = jsonField(doc, 'payload');
+  const parsed = parseLiveUsage(payload, now);
 
   const anchors: Partial<Record<UsageWindowKind, string>> = {};
   // SAFETY: `parseLiveUsage` answers with a `LiveUsage`, whose every key is a
@@ -62,5 +71,6 @@ export async function loadLiveUsage(logDir: string, now: Date = new Date()): Pro
   }
 
   const fresh = Number.isFinite(fetchedMs) && nowMs - fetchedMs < FRESH_MS;
-  return { live: fresh ? parsed : {}, anchors, fetchedAt };
+  const fiveHourAbsentAt = liveUsageLacksFiveHour(payload) ? fetchedAt : null;
+  return { live: fresh ? parsed : {}, anchors, fetchedAt, fiveHourAbsentAt };
 }

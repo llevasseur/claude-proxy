@@ -78,6 +78,17 @@ for (const [family, expected] of Object.entries(EXPECTED)) {
   });
 }
 
+test('every size draws without a 5-hour window, as on an account with no such limit', async () => {
+  const windows = usage.usage.windows.filter((w) => w.kind !== '5h');
+  const responses = { ...online, '/api/usage': { ...usage, usage: { ...usage.usage, windows } } };
+  const drawn = async (family) => texts(await draw(family, { responses }));
+  assert.deepEqual(await drawn('small'), [...smallBody.slice(2), 'Claude', 'updated 6:00 PM']);
+  assert.deepEqual(await drawn('medium'), [...mediumBody.slice(2), 'Claude', 'updated 6:00 PM']);
+  assert.deepEqual(await drawn('accessoryRectangular'), ['C Week 5%', 'Today $76.88']);
+  assert.deepEqual(await drawn('accessoryInline'), ['C Week 5% · $76.88']);
+  assert.deepEqual(await drawn('accessoryCircular'), ['5%']);
+});
+
 test('circular marks a saved reading with pause bars and its time, and nothing else', async () => {
   const fresh = await draw('accessoryCircular', { responses: online, cache });
   assert.deepEqual(circularMarks(fresh), { mark: 'C', rings: 2, pauseBars: 0, times: [] });
