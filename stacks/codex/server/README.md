@@ -34,8 +34,8 @@ never returned.
 - `GET /api/health` reports server, proxy, database, ingest, and SSE state.
 - `GET /api/summary` reports Today's request and token totals plus complete USD cost or an explicit unavailable reason.
 - `GET /api/usage` reports the subscription windows from the newest record that carried limits, in the shape of
-  claude's `/api/usage`. Claude Notch reads it. A window that has reset since is left out, and `unavailable` or `note`
-  says why.
+  claude's `/api/usage`. Claude Notch reads it. A window that has reset since is reported at 0% used with
+  `source: "reset"`. `unavailable` says why there are no windows at all.
 - `GET /api/usage/stream` sends the same body as server-sent events.
 - `GET /api/digests?days=N` reports the trailing N report days (1 to 365) in the shape of claude's `/api/trends`.
   `unpricedRequests` counts requests whose model has no catalogue price.

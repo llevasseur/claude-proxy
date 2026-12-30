@@ -74,7 +74,7 @@ describe('limit headers', () => {
 describe('usage meters', () => {
   it('paces each window against its elapsed share', () => {
     const meters = buildUsageMeters(reading({}), now);
-    expect(meters).toMatchObject({ unavailable: null, note: null, observedAt: '2026-12-30T11:00:00.000Z' });
+    expect(meters).toMatchObject({ unavailable: null, observedAt: '2026-12-30T11:00:00.000Z' });
     expect(meters.windows).toMatchObject([
       { kind: '5h', utilization: 0.2, pace: { status: 'safe', elapsed: 0.5, projected: 0.4 } },
       { kind: 'week', utilization: 0.6, pace: { status: 'aggressive', elapsed: 0.5, projected: 1.2 } },
@@ -93,20 +93,26 @@ describe('usage meters', () => {
     expect(buildUsageMeters(reading({ primary }), now).windows[0]?.pace.status).toBe('exhausted');
   });
 
-  it('drops a window that has reset since the reading and says so', () => {
+  it('shows a window that has reset since the reading as full', () => {
     const primary = { percentUsed: 90, limitWindowSeconds: 18_000, resetAtEpochSeconds: epoch(-1) };
     const meters = buildUsageMeters(reading({ primary }), now);
-    expect(meters.windows.map((window) => window.kind)).toEqual(['week']);
-    expect(meters.note).toContain('5-hour window');
-    expect(meters.unavailable).toBeNull();
+    expect(meters.windows).toMatchObject([
+      { kind: '5h', utilization: 0, resetsAt: null, source: 'reset', pace: { status: 'safe', projected: null } },
+      { kind: 'week', utilization: 0.6, source: 'headers' },
+    ]);
   });
 
   it('explains an empty panel', () => {
-    expect(buildUsageMeters(null, now).unavailable).toContain('No GPT limits seen yet');
+    expect(buildUsageMeters(null, now)).toMatchObject({
+      windows: [],
+      unavailable: expect.stringContaining('No GPT limits seen yet'),
+    });
+  });
+
+  it('treats a window with no reset time as reset once the reading outlives it', () => {
     const primary = { percentUsed: 90, limitWindowSeconds: 18_000, resetAtEpochSeconds: null };
     const old = buildUsageMeters(reading({ primary, secondary: null }, '2026-12-29T11:00:00.000Z'), now);
-    expect(old.windows).toEqual([]);
-    expect(old.unavailable).toContain('has reset');
+    expect(old).toMatchObject({ unavailable: null, windows: [{ kind: '5h', utilization: 0, source: 'reset' }] });
   });
 });
 

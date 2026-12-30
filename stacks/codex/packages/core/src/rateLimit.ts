@@ -63,7 +63,8 @@ export interface UsageWindowMeter {
   readonly label: string;
   readonly utilization: number;
   readonly resetsAt: string | null;
-  readonly source: 'headers';
+  /** `reset` when the window has refilled since the reading, so 0% is inferred. */
+  readonly source: 'headers' | 'reset';
   readonly coverage: 1;
   readonly pace: UsagePace;
 }
@@ -72,8 +73,6 @@ export interface UsageMeters {
   readonly windows: readonly UsageWindowMeter[];
   /** Why `windows` is empty; null when it is not. */
   readonly unavailable: string | null;
-  /** Set when some, not all, of the last reading's windows have reset since. */
-  readonly note: string | null;
   readonly observedAt: string | null;
 }
 
@@ -144,10 +143,29 @@ function assessPace(label: string, utilization: number, windowMs: number, untilR
   });
 }
 
+/** An allowance that has refilled. Its next window is not open yet, so there is no reset or pace. */
+function refilledMeter(kind: string, label: string): UsageWindowMeter {
+  return Object.freeze({
+    kind,
+    label,
+    utilization: 0,
+    resetsAt: null,
+    source: 'reset',
+    coverage: 1,
+    pace: Object.freeze({
+      status: 'safe',
+      elapsed: 0,
+      projected: null,
+      exhaustsInMs: null,
+      blurb: `The ${label} has reset, and no Codex request has come through since.`,
+    }),
+  });
+}
+
 /**
- * Meters for the newest reading. A window whose reset has passed is dropped, because its
- * percentage describes an allowance that no longer exists. Without a reset instant, a window
- * is dropped once the reading is older than the window is long.
+ * Meters for the newest reading. A window whose reset has passed counts as full: no request has
+ * come through since, or there would be a newer reading. Without a reset instant, a window counts
+ * as reset once the reading is older than the window is long.
  */
 export function buildUsageMeters(
   reading: Readonly<{ timestamp: string; rateLimit: SidecarRateLimitObservation }> | null,
@@ -157,7 +175,6 @@ export function buildUsageMeters(
     return Object.freeze({
       windows: [],
       unavailable: 'No GPT limits seen yet. They arrive with the next Codex request through the proxy.',
-      note: null,
       observedAt: null,
     });
   }
@@ -167,13 +184,12 @@ export function buildUsageMeters(
   const seen = secondary === null ? [primary] : [primary, secondary];
   seen.sort((a, b) => a.limitWindowSeconds - b.limitWindowSeconds);
   const windows: UsageWindowMeter[] = [];
-  const expired: string[] = [];
   for (const window of seen) {
     const windowMs = window.limitWindowSeconds * 1000;
     const { kind, label } = windowName(window.limitWindowSeconds);
     const resetMs = window.resetAtEpochSeconds === null ? null : window.resetAtEpochSeconds * 1000;
     if ((resetMs ?? observedMs + windowMs) <= nowMs) {
-      expired.push(label);
+      windows.push(refilledMeter(kind, label));
       continue;
     }
     const utilization = window.percentUsed / 100;
@@ -189,17 +205,5 @@ export function buildUsageMeters(
       }),
     );
   }
-  const names = expired.join(' and ');
-  return Object.freeze({
-    windows: Object.freeze(windows),
-    unavailable:
-      windows.length === 0
-        ? 'Every window has reset since the last Codex request. The next one brings new limits.'
-        : null,
-    note:
-      windows.length > 0 && expired.length > 0
-        ? `The ${names} has reset since the last Codex request, so it has no reading yet.`
-        : null,
-    observedAt: reading.timestamp,
-  });
+  return Object.freeze({ windows: Object.freeze(windows), unavailable: null, observedAt: reading.timestamp });
 }

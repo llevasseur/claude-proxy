@@ -32,7 +32,7 @@ Each tab label carries that provider's tightest window. The collapsed notch show
 the two, with a C or a G. A provider whose server is down is ignored there while the other has a
 current reading.
 
-A GPT window that has reset since the last request is left out rather than shown full.
+A GPT window that has reset since the last request shows 100% left, marked "unused since reset".
 
 ## Service supervision
 
