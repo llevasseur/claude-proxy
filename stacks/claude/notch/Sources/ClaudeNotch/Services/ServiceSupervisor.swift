@@ -174,6 +174,12 @@ final class ServiceSupervisor: ObservableObject {
 
     func proxyState(_ stack: ServiceStack) -> ServiceState { state(of: stack.proxy) }
 
+    /// Whether the gear menu shows this proxy as off. One that something else runs counts as on,
+    /// whatever the saved choice: the app cannot stop it.
+    func isSwitchedOff(_ stack: ServiceStack) -> Bool {
+        proxiesOff.contains(stack) && proxyState(stack) != .running(adopted: true)
+    }
+
     /// Hand one stack's ports to whoever asked: stop what this app started and spawn nothing for a
     /// while. Whatever binds the ports next is adopted on the following tick; if nothing does,
     /// or it later goes away for good, the app takes the services back.

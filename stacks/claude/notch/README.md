@@ -25,7 +25,8 @@ writes the config below and launches it. The app turns on launch at login the fi
 runs; the gear menu toggles it.
 
 Other commands: `pnpm notch:build` (the `.app` in `stacks/claude/notch/.build/` only),
-`pnpm notch:dev` (`swift run` with `--preview`), and
+`pnpm notch:dev` (`swift run` with `--preview`; add `--proxy-off gpt` to see it with that proxy
+switched off), and
 `bash stacks/claude/notch/scripts/supervisor-selftest.sh` (see Testing).
 
 ## Uninstall
@@ -78,9 +79,10 @@ passed, as `CODEX_PROXY_PORT` and `CODEX_SERVER_PORT`, so they win over the root
 - "Dashboard" opens `http://localhost:5173/`, starting `pnpm admin` first if nothing answers.
 - "Manage services" off stops what the app started and stops it starting anything.
 - "Claude proxy" and "GPT proxy" in the gear menu switch one proxy off and on. The choice is
-  remembered, the server stays up, and the footer says "off". Clients still pointed at that proxy
-  get connection errors, because nothing falls back to the provider. A proxy the app only adopted
-  is labelled "running externally" and its switch is locked.
+  remembered and the server stays up. That provider's tab goes away and the collapsed notch ignores
+  it until the proxy is switched on again. Clients still pointed at that proxy get connection
+  errors, because nothing falls back to the provider. A proxy the app only adopted is labelled
+  "running externally", its switch is locked, and its tab stays.
 
 net-server is not managed.
 

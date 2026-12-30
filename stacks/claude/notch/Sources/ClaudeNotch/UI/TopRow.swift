@@ -5,10 +5,8 @@ import SwiftUI
 /// The row at notch height: freshness on the left, pin and gear on the right, and the
 /// physical notch's strip between them left empty.
 struct TopRow: View {
-    let freshness: Freshness
-    let updatedAt: Date?
-    let readingAt: Date?
-    let hasReading: Bool
+    /// Nil when every proxy is switched off, which leaves only the pin and the gear.
+    let data: PanelData?
     let notchWidth: CGFloat
     let isOpen: Bool
     let isPinned: Bool
@@ -18,16 +16,14 @@ struct TopRow: View {
     var body: some View {
         HStack(spacing: 0) {
             Group {
-                if isOpen {
-                    TimelineView(.periodic(from: .now, by: 15)) { ctx in
-                        FreshnessLabel(
-                            freshness: freshness, updatedAt: updatedAt, readingAt: readingAt, hasReading: hasReading,
-                            now: ctx.date)
+                if let data {
+                    if isOpen {
+                        TimelineView(.periodic(from: .now, by: 15)) { ctx in label(data, now: ctx.date) }
+                    } else {
+                        label(data, now: Date())
                     }
                 } else {
-                    FreshnessLabel(
-                        freshness: freshness, updatedAt: updatedAt, readingAt: readingAt, hasReading: hasReading,
-                        now: Date())
+                    Color.clear
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -50,6 +46,12 @@ struct TopRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+
+    private func label(_ data: PanelData, now: Date) -> some View {
+        FreshnessLabel(
+            freshness: data.freshness, updatedAt: data.updatedAt, readingAt: data.readingAt,
+            hasReading: data.usage != nil, now: now)
     }
 }
 
@@ -142,7 +144,7 @@ private struct ServiceToggles: View {
     private func proxyToggle(_ title: String, _ stack: ServiceStack) -> some View {
         let external = supervisor.proxyState(stack) == .running(adopted: true)
         return Toggle(external ? "\(title) (running externally)" : title, isOn: Binding(
-            get: { external || !supervisor.proxiesOff.contains(stack) },
+            get: { !supervisor.isSwitchedOff(stack) },
             set: { supervisor.setProxy(stack, on: $0) }
         ))
         .disabled(external || !supervisor.managesServices)
